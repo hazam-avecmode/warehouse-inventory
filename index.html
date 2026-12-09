@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warehouse Inventory</title>
+<meta name="theme-color" content="#f26419">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inventory">
+<meta name="description" content="A shared, phone-friendly warehouse inventory app for a fabrication shop. People search or scan a barcode or QR label to find where an item lives, move items between rack spots, check rentals out and in by job, and log giveaway pulls by the case with low-stock flags. It also turns a pasted packing list into pick spots in walking order. It also has a tappable floor map of the zones and a guide to the address system. It looks like a shop-floor tool with big rack address labels, similar to a simple stock or asset tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain shop-floor tool, fast to read with gloves on, no decoration.
+   IDEA: the printed rack address label: a segmented code you read big to small.
+   PICTURE: the live search and its results, each with a big address label; the item sheet's label is the hero.
+   COLOUR and TYPE: white ground, graphite ink, rack-beam orange accent, zone tape colours on labels; Barlow Condensed for codes, Barlow for text.
+   LAYOUT: sticky orange top bar with tabs, one centred column up to 760px, bottom-sheet panels on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141618);--ink:light-dark(#16181b,#eef0f2);--mut:light-dark(#5d636b,#a3aab3);--line:light-dark(#e3e5e8,#2b2f34);--card:light-dark(#f5f6f7,#1d2024);--acc:#f26419;--acc2:light-dark(#c24a08,#ff8a4c);--ok:light-dark(#1d7a46,#4fd18b);--bad:light-dark(#c0262d,#ff6b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.code{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
+h1{font-size:24px;margin:0;line-height:1}h2{font-size:32px;line-height:1.05;margin:0 0 4px}h3{font-size:22px;margin:22px 0 8px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}button.g{background:none;border-color:transparent;color:var(--acc2)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.row:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weight:500}
+.top{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff}
+.bar{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 16px 0}
+.bar h1{flex:1}.tabs{max-width:760px;margin:auto;display:flex;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;color:#fff;text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
+.tabs a.on{opacity:1;border-color:#fff}
+main{max-width:760px;margin:auto;padding:16px 16px 80px}
+.search{display:flex;gap:8px;position:sticky;top:96px;z-index:4;background:var(--bg);padding:6px 0 10px}
+.search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
+.search button{min-height:54px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.chips button{min-height:36px;padding:0 12px;font-size:14px;border-radius:99px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:var(--bg)}
+.row:hover{border-color:var(--mut)}.row .nm{font-weight:600;font-size:17px}.row .sub{font-size:14px;color:var(--mut);grid-column:1}
+.lab{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:19px;line-height:1;white-space:nowrap;background:var(--bg)}
+.lab span{padding:5px 6px;border-left:1px solid var(--line)}.lab span:first-child{border-left:0;color:#fff}
+.big{font-size:clamp(34px,10vw,52px);border-width:3px;border-radius:10px}.big span{padding:10px 12px 4px;display:flex;flex-direction:column;align-items:center}
+.big small{font:500 11px Barlow,sans-serif;opacity:.7;padding:4px 0 6px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.tag.out{background:var(--acc);color:#fff;border-color:var(--acc)}.tag.low,.tag.rep{background:var(--bad);color:#fff;border-color:var(--bad)}.tag.in{color:var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 16px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.stat b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}.stat span{font-size:14px;color:var(--mut)}
+.muted{color:var(--mut)}.small{font-size:14px}.empty{padding:28px 16px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:12px}
+.veil{position:fixed;inset:0;background:#0008;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:min(760px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px 28px;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
+@media(min-width:700px){.veil{align-items:center}.sheet{border-radius:18px;max-height:86vh}}
+.shead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.acts button{flex:1 1 140px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0}dt{color:var(--mut);font-size:14px}dd{margin:0}
+.log{font-size:15px;padding:8px 0;border-bottom:1px solid var(--line)}.log time{color:var(--mut);font-size:13px;display:block}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:20;font-weight:600;max-width:90vw}
+.note{font-size:14px;background:var(--card);border-radius:10px;padding:10px 12px;margin:8px 0}
+.qty{font:700 40px/1 "Barlow Condensed",sans-serif}
+.inline{display:flex;gap:8px;align-items:end}.inline>*{flex:1}.inline>button{flex:none}
+.lbls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:12px 0}.lbl{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}.lbl svg{width:90px;height:90px}
+.map{width:100%;max-width:420px;height:auto;display:block}.map text{font-family:"Barlow Condensed",sans-serif;pointer-events:none}
+.mz{font-size:4.2px;font-weight:700;text-anchor:middle;fill:var(--ink)}.mf{font-size:3px;text-anchor:end;fill:var(--mut)}.ml{font-size:3px;text-anchor:middle;fill:var(--mut)}.mt{font-size:5px;text-anchor:middle;fill:var(--mut)}
+.hit{cursor:pointer}.hit:hover rect{fill-opacity:.6}.mini{max-width:110px;flex:none}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.zrow{width:100%;text-align:left;padding:8px 12px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.where{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start}.where>div{flex:0 1 auto}
+ol,ul{padding-left:22px}li{margin:4px 0}a{color:var(--acc2)}
+@media(max-width:600px){.mapwrap{grid-template-columns:minmax(0,1fr)}.packwrap>div:last-child{order:-1}.mini{max-width:120px}}
+.pl{grid-template-columns:auto minmax(0,1fr) auto;cursor:default}.pl [data-open]{cursor:pointer}.pl.done{opacity:.55}.pl.done .nm{text-decoration:line-through}
+.ck{margin:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px}.ck input{width:26px;height:26px;min-height:0;accent-color:var(--acc)}
+button.small{min-height:32px;padding:0 6px;font-size:14px}
+.tabs:empty{height:12px}.hb{background:#fff2;border-color:#fff6;color:#fff;min-height:36px;font-size:14px;padding:0 12px}
+.scanbox{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}.scanbox video{flex:1;width:100%;object-fit:cover;min-height:0}
+.scanbox .aim{position:absolute;left:12%;right:12%;top:30%;height:26%;border:3px solid var(--acc);border-radius:14px;box-shadow:0 0 0 100vmax #0006;pointer-events:none}
+.scanbox .sb{display:flex;gap:8px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000}.scanbox .sb button{flex:1}
+.scanbox p{position:absolute;top:calc(16px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-weight:600;margin:0}
+.login{max-width:380px;margin:40px auto}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.search{top:92px}h2{font-size:28px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar"><h1>Warehouse Inventory</h1><button id="who" class="hb" hidden></button></div>
+  <nav class="tabs" id="tabs"></nav>
+</header>
+<main id="main"><p class="muted">Loading inventory…</p></main>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<div id="ov"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="store.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+{
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/,"");
+const ZONES = {WLD:["Weld world","#d62828"],WOD:["Wood world","#8a5a2b"],CNC:["CNC world","#6a4c93"],MAT:["Raw materials","#6b7280"],BLD:["Build floor","#1d6fd8"],SML:["Small parts","#0f8b8d"],RNT:["Rentals","#f26419"],ARC:["Long-term storage","#475569"],RCV:["Receiving","#2a9d55"],OUT:["Load-out","#c99700"],GVY:["Giveaways","#d63384"]};
+const KINDS = {rental:"Rental",material:"Material",part:"Small parts",build:"Build",giveaway:"Giveaway"};
+const TABS = [["find","Find"],["pack","Packing"],["map","Map"],["rentals","Rentals"],["giveaways","Giveaways"],["log","Activity"],["guide","Guide"],["setup","Setup"]];
+const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
+const ADDR = /^[A-Z]{3}(-[A-Z0-9]{1,3}){0,4}$/, TAG = /^[A-Z]{1,3}-\d{3,6}$/;
+let db=null, sb=null, me="", names={}, items=new Map(), logs=[], loaded=false;
+let view="find", q="", kindF="", sheet=null, scanCb=null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const up = s => String(s||"").trim().toUpperCase();
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const ago = t => { const d=(Date.now()-t)/1000; if(d<60) return "just now"; if(d<3600) return Math.floor(d/60)+" min ago"; if(d<86400) return Math.floor(d/3600)+" h ago"; return new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"}); };
+function toast(m){ const t=document.createElement("div"); t.className="toast"; t.textContent=m; document.body.append(t); setTimeout(()=>t.remove(),2600); }
+const who = id => id || "Someone";
+
+function label(code, big){
+  code = up(code); if(!code) return '<span class="muted small">No spot set</span>';
+  const parts = code.split("-"), z = ZONES[parts[0]], col = z ? z[1] : "#16181b";
+  const nm = parts.length===5 ? ["zone","face","bay","level","pos"] : ["zone","spot","","",""];
+  return `<span class="lab${big?" big":""}">` + parts.map((p,i)=>`<span${i===0?` style="background:${col}"`:""}>${esc(p)}${big?`<small>${nm[i]||""}</small>`:""}</span>`).join("") + `</span>`;
+}
+function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part") && it.min>0 && num(it.qty) <= num(it.min); }
+function badge(it){
+  if(it.kind==="rental"){ const s=it.status||"In"; return `<span class="tag ${s==="Out"?"out":s==="Repair"?"rep":"in"}">${esc(s)}${s==="Out"&&it.job?" · "+esc(it.job):""}</span>`; }
+  if(it.kind==="build") return `<span class="tag">${esc(it.status||"In progress")}</span>`;
+  if(it.qty!=null && it.qty!=="") return `<span class="tag${isLow(it)?" low":""}">${esc(it.qty)} ${esc(it.unit|| (it.kind==="giveaway"?"cases":""))}${isLow(it)?" · low":""}</span>`;
+  return "";
+}
+function rowHtml(it){
+  const sub = [KINDS[it.kind], it.tag, it.client&&it.campaign?it.client+" · "+it.campaign:it.client, it.job&&it.kind==="build"?"Job "+it.job:""].filter(Boolean).map(esc).join(" · ");
+  return `<div class="row" tabindex="0" data-open="${esc(it.id)}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${sub}</div></div><div style="text-align:right">${label(it.loc)}<div style="margin-top:4px">${badge(it)}</div></div></div>`;
+}
+
+/* ---------- search ---------- */
+function hay(it){ return [it.name,it.tag,it.loc,it.home,it.keywords,it.client,it.campaign,it.job,KINDS[it.kind],it.notes].join(" ").toLowerCase(); }
+function search(text){
+  const all=[...items.values()].filter(it=>!kindF||it.kind===kindF);
+  const t=text.trim().toLowerCase(); if(!t) return all.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,40);
+  const words=t.split(/[\s,]+/).filter(Boolean), T=up(text);
+  return all.map(it=>{ const h=hay(it); if(!words.every(w=>h.includes(w))) return null;
+    let s=0; if(up(it.tag)===T) s+=100; if(up(it.loc).startsWith(T)) s+=50; if(it.name.toLowerCase().startsWith(t)) s+=20; return [s,it]; })
+    .filter(Boolean).sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name)).map(x=>x[1]).slice(0,80);
+}
+function resolve(raw){
+  let s=String(raw||"").trim(); const h=s.lastIndexOf("#"); if(h>=0) s=s.slice(h+1);
+  const S=up(s); if(!S) return null;
+  if(S.startsWith("ITEM-")){ const id=s.slice(5); if(items.has(id)) return {item:items.get(id)}; }
+  for(const it of items.values()) if(up(it.tag)===S) return {item:it};
+  if(ADDR.test(S)) return {spot:S};
+  return {text:s};
+}
+function go(raw){ const r=resolve(raw); if(!r) return; if(r.item) openItem(r.item.id); else if(r.spot) openSpot(r.spot); else { q=r.text; setView("find"); } }
+
+/* ---------- scanning ---------- */
+function photoScan(cb){ scanCb=cb; const c=$("#cam"); c.value=""; c.click(); }
+let stopScan=null;
+async function scan(cb){
+  if(!navigator.mediaDevices?.getUserMedia) return photoScan(cb);
+  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280}},audio:false}); }catch(_){ return photoScan(cb); }
+  const box=document.createElement("div"); box.className="scanbox";
+  box.innerHTML=`<video playsinline muted autoplay></video><div class="aim"></div><p>Point at a QR code or barcode</p><div class="sb"><button data-x="photo">Take a photo instead</button><button class="p" data-x="close">Cancel</button></div>`;
+  document.body.append(box); const v=box.querySelector("video"); v.srcObject=stream; try{ await v.play(); }catch(_){}
+  let done=false; const c=document.createElement("canvas"), det=("BarcodeDetector" in window)?new BarcodeDetector():null;
+  stopScan=()=>{ done=true; stream.getTracks().forEach(t=>t.stop()); box.remove(); stopScan=null; };
+  box.addEventListener("click",e=>{ const x=e.target.dataset.x; if(x==="close") stopScan(); if(x==="photo"){ stopScan(); photoScan(cb); } });
+  const tick=async()=>{ if(done) return; let txt=null;
+    if(v.videoWidth){ try{ if(det){ const r=await det.detect(v); if(r[0]) txt=r[0].rawValue; }
+      else { const k=Math.min(1,900/Math.max(v.videoWidth,v.videoHeight)); c.width=v.videoWidth*k; c.height=v.videoHeight*k; c.getContext("2d").drawImage(v,0,0,c.width,c.height); txt=decodeCanvas(c); } }catch(_){} }
+    if(txt){ if(navigator.vibrate) navigator.vibrate(60); stopScan(); cb ? cb(txt) : go(txt); return; }
+    setTimeout(tick, det?150:250); };
+  tick();
+}
+function decodeCanvas(c){ if(!window.ZXing) return null; try{ const hints=new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER,true); const r=new ZXing.MultiFormatReader(); r.setHints(hints);
+  const res=r.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))); return res?res.getText():null; }catch(_){ return null; } }
+$("#cam").addEventListener("change", async e=>{
+  const f=e.target.files[0]; if(!f) return; toast("Reading code…");
+  try{ const txt=await decode(f); if(!txt) throw 0; const cb=scanCb; scanCb=null; cb ? cb(txt) : go(txt); }
+  catch(_){ toast("No code found. Get closer, hold steady, and try again."); }
+});
+async function decode(file){
+  const bmp = await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=URL.createObjectURL(file); });
+  if("BarcodeDetector" in window){ try{ const r=await new BarcodeDetector().detect(bmp); if(r[0]) return r[0].rawValue; }catch(_){} }
+  if(!window.ZXing) return null;
+  for(const max of [1400,900,2000]){
+    const k=Math.min(1,max/Math.max(bmp.naturalWidth,bmp.naturalHeight)), c=document.createElement("canvas");
+    c.width=Math.round(bmp.naturalWidth*k); c.height=Math.round(bmp.naturalHeight*k); c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    try{ const hints=new Map(); hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+      const r=new ZXing.MultiFormatReader(); r.setHints(hints);
+      const res=r.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))); if(res) return res.getText(); }catch(_){}
+  }
+  return null;
+}
+
+/* ---------- data writes ---------- */
+async function saveItem(it, act, extra){
+  if(!db) return toast("Not connected. Sign in to save.");
+  it.updatedAt=Date.now(); it.updatedBy=me;
+  try{ await db.collection("items").doc(it.id).set(JSON.parse(JSON.stringify({...it,id:undefined}))); items.set(it.id,{...it});
+    if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
+  catch(e){ toast("Couldn't save: "+(e&&e.message||"no permission")); return false; }
+}
+async function addLog(e){ try{ await db.collection("log").doc(rid()).set({t:Date.now(),by:me,...e}); }catch(_){} }
+async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(); items.delete(it.id); await addLog({act:"delete",item:it.id,name:it.name,from:it.loc}); closeSheet(); render(); toast("Deleted"); }catch(e){ toast("Couldn't delete"); } }
+
+/* ---------- views ---------- */
+function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
+function render(){
+  $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}</a>`).join("");
+  const m=$("#main");
+  if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
+  m.innerHTML = ({find:vFind,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
+  if(view==="find"){ const i=$("#q"); i.value=q; }
+  if(view==="setup") previewLabels();
+}
+function vFind(){
+  const list=search(q);
+  return `<div class="search"><input id="q" type="search" placeholder="Search, or scan with a USB scanner" autocomplete="off" aria-label="Search items"><button class="p" data-act="scan">Scan</button></div>
+  <div class="chips"><button class="${!kindF?"on":""}" data-kind="">All</button>${Object.entries(KINDS).map(([k,n])=>`<button class="${kindF===k?"on":""}" data-kind="${k}">${n}</button>`).join("")}<button class="g" data-act="new">+ Add item</button></div>
+  <div id="res">${resList(list)}</div>`;
+}
+function resList(list){
+  if(!items.size) return `<div class="empty"><b>No items yet.</b><br>Add your first item, or paste a list in Setup.</div>`;
+  const T=up(q), spot=ADDR.test(T)&&T.length>=3 ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
+  return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(rowHtml).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
+}
+function vRentals(){
+  const r=[...items.values()].filter(i=>i.kind==="rental"), out=r.filter(i=>i.status==="Out"), rep=r.filter(i=>i.status==="Repair");
+  const jobs={}; out.forEach(i=>(jobs[i.job||"No job"] ||= []).push(i));
+  return `<h2>Rentals</h2><div class="stats"><div class="stat"><b>${r.length-out.length-rep.length}</b><span>In</span></div><div class="stat"><b>${out.length}</b><span>Out</span></div><div class="stat"><b>${rep.length}</b><span>In repair</span></div></div>
+  <div class="acts"><button class="p" data-act="scanout">Scan to check out</button><button data-act="scanin">Scan to check in</button></div>
+  ${Object.keys(jobs).sort().map(j=>`<h3>Out on ${esc(j)} <span class="muted small">${jobs[j].length} items</span></h3>${jobs[j].map(rowHtml).join("")}`).join("")}
+  ${rep.length?`<h3>In repair</h3>${rep.map(rowHtml).join("")}`:""}
+  <h3>All rentals</h3>${r.length?r.sort((a,b)=>String(a.tag).localeCompare(b.tag)).map(rowHtml).join(""):`<div class="empty">No rentals yet. Add one with its R- tag.</div>`}`;
+}
+function vGive(){
+  const g=[...items.values()].filter(i=>i.kind==="giveaway"), low=g.filter(isLow), cl={};
+  g.forEach(i=>(cl[i.client||"No client"] ||= []).push(i));
+  return `<h2>Giveaways</h2><p class="muted">Counted by the case. Every pull is logged with who took it and what it was for.</p>
+  ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc(i.client+" · "+(i.campaign||i.name))).join(", ")}</div>`:""}
+  ${Object.keys(cl).sort().map(c=>`<h3>${esc(c)}</h3>${cl[c].map(rowHtml).join("")}`).join("") || `<div class="empty">No giveaway campaigns yet. Add one as a Giveaway item.</div>`}
+  <div class="acts"><button class="p" data-act="newgive">+ New campaign</button></div>`;
+}
+function vLog(){
+  return `<h2>Activity</h2><p class="muted">The latest 150 changes, newest first.</p>` + (logs.length ? logs.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("") : `<div class="empty">Nothing logged yet.</div>`);
+}
+function logText(l){
+  const n=`<b>${esc(l.name)}</b>`;
+  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${n} to ${esc(l.job)}`,in:`Checked in ${n} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
+}
+function vSetup(){
+  return `<h2>Setup</h2>
+  <h3>Print spot labels</h3><p class="small muted">Each label has the address in large type and a QR code. Scanning it with any phone camera opens this app straight to that spot.</p>
+  <div class="grid2"><div><label for="lz">Zone</label><select id="lz">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${k} · ${v[0]}</option>`).join("")}</select></div>
+  <div><label for="lf">Faces</label><input id="lf" value="01-02"></div><div><label for="lb">Bays</label><input id="lb" value="01-05"></div>
+  <div><label for="ll">Levels</label><input id="ll" value="A-C"></div><div><label for="lp">Positions per beam</label><input id="lp" type="number" min="0" max="9" value="2"></div>
+  <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-01&#10;OUT-L1"></textarea></div></div>
+  <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
+  <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
+  <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-03-02-B-1,lighting uplight wash"></textarea>
+  <div class="acts"><button class="p" data-act="import">Import rows</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
+  ${[...items.values()].some(i=>i.sample)?`<h3>Sample data</h3><p class="small muted">The app started with a few example items so you can try it.</p><div class="acts"><button data-act="clearsamples">Remove sample items</button></div>`:""}`;
+}
+
+
+/* ---------- map (feet, north up; from the zoning plan, approximate) ---------- */
+const MAPZ=[["WLD",[[0,2,30,18]]],["WOD",[[37,2,30,18]]],["MAT",[[31,2,5,20],[68,2,5,20],[1,24,5,21]]],["CNC",[[0,47,18,30]]],["BLD",[[20,40,62,30]]],["ARC",[[0,82,4,53]]],["RCV",[[84,22,16,48]]],["OUT",[[84,120,16,25]]],["GVY",[[83,146,16,5]]]];
+const ROWS=[["SML",72,["01","02"]],["RNT",96,["03","04"]],["RNT",123,["05","06"]]];
+function countIn(pre){ let n=0; for(const i of items.values()) if(up(i.loc)===pre||up(i.loc).startsWith(pre+"-")) n++; return n; }
+function mapSvg(hi, small){
+  const his=(Array.isArray(hi)?hi:[hi]).map(up).filter(Boolean); hi=his.join(", ");
+  const zc=c=>ZONES[c]?ZONES[c][1]:"#888", on=k=>his.some(h=>h===k||h.startsWith(k+"-")), onRow=k=>his.some(h=>h===k||h.startsWith(k+"-")||k.startsWith(h+"-"));
+  const rect=(x,y,w,h,c,lit,attr)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".6" fill="${c}" fill-opacity="${lit?.85:small?.18:.28}" stroke="${lit?"var(--ink)":c}" stroke-width="${lit?.8:.35}" ${attr||""}/>`;
+  let g=`<rect x="0" y="0" width="100" height="197" fill="none" stroke="var(--ink)" stroke-width=".8"/>`;
+  g+=`<rect x="0" y="153" width="100" height="44" fill="var(--card)" stroke="var(--line)" stroke-width=".4"/><text x="50" y="177" class="mt">Offices</text>`;
+  for(const y of [35,58,108,137]) g+=`<line x1="100" x2="100" y1="${y-5}" y2="${y+5}" stroke="var(--acc)" stroke-width="2"/>`;
+  for(const [z,rs] of MAPZ){ rs.forEach((r,i)=>{ g+=`<g ${small?"":`data-spot="${z}" class="hit"`}>${rect(...r,zc(z),on(z))}${i===0||z==="MAT"?`<text x="${r[0]+r[2]/2}" y="${r[1]+r[3]/2+1.4}" class="mz">${z}</text>`:""}</g>`; }); }
+  for(const [z,y0,faces] of ROWS){ faces.forEach((f,fi)=>{ for(let b=1;b<=5;b++){ const x=84-12*b, y=y0+fi*4, code=`${z}-${f}-${String(b).padStart(2,"0")}`, lit=onRow(code);
+      g+=`<g ${small?"":`data-spot="${code}" class="hit"`}>${rect(x,y,12,4,zc(z),lit)}</g>`; }
+    g+=`<text x="${fi?22.5:22.5}" y="${y0+fi*4+3}" class="mf">${f}</text>`; });
+    g+=`<text x="54" y="${y0-1.2}" class="ml">${z==="SML"?"Row 1 · Small parts":z+" · row "+(y0>100?3:2)}</text>`; }
+  if(!small) g+=`<text x="96" y="4" class="ml" text-anchor="end">N ↑</text>`;
+  return `<svg viewBox="-1 -1 102 199" class="map${small?" mini":""}" role="img" aria-label="Warehouse map${hi?", "+esc(hi)+" highlighted":""}">${g}</svg>`;
+}
+function vMap(){
+  const zs=Object.entries(ZONES);
+  return `<h2>Map</h2><p class="muted">Tap a zone, or a rack bay, to see what's stored there. Rack rows are split into faces (the side you pick from) and 12 ft bays, numbered 01 to 05 from the east end.</p>
+  <div class="mapwrap">${mapSvg("")}<div class="zlist">${zs.map(([k,v])=>`<button class="row zrow" data-spot="${k}"><div><div class="nm"><span class="sw" style="background:${v[1]}"></span>${k} · ${esc(v[0])}</div></div><span class="tag">${countIn(k)}</span></button>`).join("")}</div></div>
+  <p class="small muted">Positions are approximate, scaled from the team's layout drawing.</p>`;
+}
+function vGuide(){
+  return `<h2>How the warehouse works</h2><p class="muted">The short version of the zoning plan. <a href="${PLAN_URL}" target="_blank" rel="noopener">Open the full plan</a>.</p>
+  <h3>Finding something</h3><ol><li>Search here, or scan the item's tag.</li><li>Read the address label, big to small.</li><li>Walk to the zone, then the face, bay, level and position.</li></ol>
+  <h3>Reading an address</h3><div style="margin:8px 0 12px">${label("RNT-03-02-B-1",true)}</div>
+  <dl><dt>Zone</dt><dd>3 letters, with its own tape colour.</dd><dt>Face</dt><dd>The side of a rack row you pick from, numbered north to south. Row 1's north face is 01, its south face is 02, row 2's north face is 03, and so on.</dd><dt>Bay</dt><dd>Each 12 ft section, 01 to 05, starting at the east end by the dock.</dd><dt>Level</dt><dd>A is the floor, one letter up per beam.</dd><dt>Position</dt><dd>Bin spot on that beam, left to right as you face it.</dd></dl>
+  <p class="small">Floor spots are shorter: build bays are BLD-01, BLD-02, staging lanes are OUT-L1, OUT-L2, and receiving is RCV.</p>
+  <h3>Zones</h3>${Object.entries(ZONES).map(([k,v])=>`<div class="log"><span class="sw" style="background:${v[1]}"></span><b>${k}</b> · ${esc(v[0])}<div class="small muted">${esc(ZDESC[k]||"")}</div></div>`).join("")}
+  <h3>Habits that keep it accurate</h3><ul><li>Nothing gets put away without an address, and it's recorded here when it is.</li><li>Rentals get checked out to a job at load-out and checked in at the returns bay.</li><li>Every giveaway pull is logged here. Ambassadors don't pull on their own; a staff member pulls and logs it.</li><li>Count the giveaway cage every Friday and fix any counts that drifted.</li><li>Once a month, walk one zone and check the shelves against this app.</li><li>One person owns the inventory and fixes anything that drifts.</li></ul>
+  <h3>Item tags</h3><p>Rentals get a permanent asset tag like R-0001. Builds use the job number. Giveaways use the client and campaign. Materials and small parts are tracked by what they are, with keywords people would actually type, like “zip ties, cable ties, black”.</p>`;
+}
+const ZDESC={WLD:"Northwest corner. Welding and metal fab. No wood or cardboard on the rack beside it.",WOD:"North wall, centre. Saws and wood fab.",CNC:"West wall. CNC router.",MAT:"Racks beside each shop: metal by weld, lumber by wood, sheet goods by CNC.",BLD:"Open floor south of the shop. Taped bays for builds in progress.",SML:"Rack row 1, nearest the shop. Hardware, consumables and tools.",RNT:"Rack rows 2 and 3. Rental inventory, one bin per item type where possible.",ARC:"West wall rack south of CNC. Past-show pieces and seasonal items.",RCV:"East wall by the north doors. Today's deliveries only.",OUT:"East wall by the south doors. Jobs staged by truck; returns checked in here.",GVY:"Locked cage by the offices. Giveaways by client campaign."};
+
+
+/* ---------- packing lists ---------- */
+let packs=new Map(), curPack=null;
+const ORDER=["RCV","MAT","WLD","WOD","CNC","SML","RNT","ARC","BLD","GVY","OUT"];
+const walkKey=c=>{ c=up(c); const i=ORDER.indexOf(c.split("-")[0]); return String(i<0?99:i).padStart(2,"0")+c; };
+const STOP=new Set(["the","a","an","of","for","and","with","to","x","pcs","pc","ea","each","qty"]);
+const stem=w=>w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w;
+function parseLine(raw){
+  let t=raw.replace(/^\s*(?:[-*•◦▪]|\[\s?[xX]?\s?\]|☐|☑|✅|\d+[.)])\s*/,"").trim(); let qty=1, m;
+  if((m=t.match(/^(\d+)\s*(?:x|×)?\s+(.+)$/i))){ qty=+m[1]; t=m[2]; }
+  else if((m=t.match(/^(.+?)\s*(?:[x×]\s*(\d+)|\((\d+)\))$/i))){ t=m[1]; qty=+(m[2]||m[3]); }
+  return {text:t.trim(),qty};
+}
+function candidates(text,n){
+  const T=up(text); for(const it of items.values()) if(it.tag&&up(it.tag)===T) return [it];
+  const ws=text.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w&&!STOP.has(w)).map(stem); if(!ws.length) return [];
+  return [...items.values()].map(it=>{ const h=hay(it).split(/[^a-z0-9]+/).map(stem), hs=hay(it); let hit=0; for(const w of ws) if(h.includes(w)||hs.includes(w)) hit++;
+    return [hit/ws.length+(it.name.toLowerCase()===text.toLowerCase()?1:0),it]; }).filter(x=>x[0]>=.5).sort((a,b)=>b[0]-a[0]).slice(0,n||5).map(x=>x[1]);
+}
+function vPack(){
+  if(curPack&&packs.has(curPack)) return vPackOne(packs.get(curPack));
+  const ps=[...packs.values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  return `<h2>Packing lists</h2><p class="muted">Paste a list from a Slack canvas, or anywhere. Each line gets matched to an item, and you get the spots in walking order.</p>
+  <div class="note"><div class="grid2">${fld("pn","List name","","",'placeholder="Spring festival load-out"')}${fld("pj","Job number","","",'placeholder="J-2430"')}</div>
+  <label for="pt">The list, one item per line</label><textarea id="pt" rows="7" placeholder="2x LED uplight&#10;Cocktail table x4&#10;Zip ties&#10;Tote bags (3)"></textarea>
+  <div class="acts"><button class="p" data-act="makepack">Find everything</button></div></div>
+  ${ps.length?`<h3>Saved lists</h3>`+ps.map(p=>{ const d=p.lines.filter(l=>l.done).length; return `<div class="row" tabindex="0" data-pack="${esc(p.id)}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${p.job?"Job "+esc(p.job)+" · ":""}${p.lines.length} lines · ${esc(ago(p.createdAt||0))}</div></div><span class="tag${d===p.lines.length?" in":""}">${d}/${p.lines.length} pulled</span></div>`; }).join(""):""}`;
+}
+function vPackOne(p){
+  const L=p.lines.map((l,i)=>({...l,i,it:l.item?items.get(l.item):null}));
+  const found=L.filter(l=>l.it).sort((a,b)=>walkKey(a.it.loc).localeCompare(walkKey(b.it.loc))), miss=L.filter(l=>!l.it);
+  const todo=found.filter(l=>!l.done).map(l=>l.it.loc).filter(Boolean), done=L.filter(l=>l.done).length;
+  const rentals=found.filter(l=>l.it.kind==="rental"&&!(l.it.status==="Out"&&l.it.job===p.job));
+  const line=l=>`<div class="row pl${l.done?" done":""}"><label class="ck"><input type="checkbox" data-tick="${l.i}" ${l.done?"checked":""} aria-label="Pulled ${esc(l.text)}"></label>
+    <div data-open="${l.it?esc(l.it.id):""}"><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.it?l.it.name:l.text)}</div><div class="sub">${l.it&&l.it.name.toLowerCase()!==l.text.toLowerCase()?"From list: "+esc(l.text)+" · ":""}${l.it?badge(l.it):""}</div></div>
+    <div style="text-align:right">${l.it?label(l.it.loc):""}<div><button class="g small" data-repick="${l.i}">Change</button></div></div></div>`;
+  return `<button class="g" data-act="packs">← All lists</button><h2>${esc(p.name)}</h2><p class="muted">${p.job?"Job "+esc(p.job)+" · ":""}${done} of ${L.length} pulled${miss.length?` · ${miss.length} not found`:""}</p>
+  <div class="acts">${rentals.length&&p.job?`<button class="p" data-act="packout">Check out ${rentals.length} rental${rentals.length>1?"s":""} to ${esc(p.job)}</button>`:""}<button data-act="packcopy">Copy list with spots</button></div>
+  <div class="mapwrap packwrap"><div>${mapSvg(todo)}<p class="small muted">Lit spots still need pulling.</p></div><div>
+  ${miss.length?`<h3>Not found</h3>`+miss.map(l=>`<div class="row pl"><div><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.text)}</div><div class="sub">No matching item yet</div></div><div><button data-repick="${l.i}">Pick item</button></div></div>`).join(""):""}
+  <h3>Walking order</h3>${found.map(line).join("")||`<div class="empty">Nothing matched yet.</div>`}</div></div>
+  <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`;
+}
+async function savePack(p){ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); packs.set(p.id,p); render(); return true; }catch(e){ toast("Couldn't save the list"); return false; } }
+async function makePack(){
+  const raw=$("#pt").value.split(/\n/).map(s=>s.trim()).filter(s=>s&&!/^#+\s/.test(s)); if(!raw.length) return toast("Paste a list first");
+  const lines=raw.map(parseLine).filter(l=>l.text).map(l=>{ const c=candidates(l.text,1)[0]; return {...l,item:c?c.id:null,done:false}; });
+  const p={id:rid(),name:$("#pn").value.trim()||"Packing list "+new Date().toLocaleDateString(),job:$("#pj").value.trim(),lines,createdAt:Date.now(),by:me};
+  curPack=p.id; await savePack(p); window.scrollTo(0,0);
+}
+function repick(i){
+  const p=packs.get(curPack), l=p.lines[i], c=candidates(l.text,8);
+  openSheet(`<div class="shead"><div><p class="muted small" style="margin:0">Match for</p><h2>${esc(l.text)}</h2></div>${X}</div>
+  ${c.length?`<p class="small muted">Best guesses</p>`+c.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}${it.tag?" · "+esc(it.tag):""}</div></div>${label(it.loc)}</div>`).join(""):""}
+  <label for="ps">Search all items</label><input id="ps" type="search" data-li="${i}" placeholder="Type to search"><div id="psr"></div>
+  <div class="acts"><button class="g" data-pickit="" data-li="${i}">Leave unmatched</button></div>`);
+}
+async function packOut(){
+  const p=packs.get(curPack); let n=0;
+  for(const l of p.lines){ const it=l.item&&items.get(l.item); if(!it||it.kind!=="rental"||(it.status==="Out"&&it.job===p.job)) continue;
+    const c={...it,status:"Out",job:p.job}; if(await saveItem(c,"out",{job:p.job,from:it.loc})) n++; await new Promise(r=>setTimeout(r,200)); }
+  toast(`Checked out ${n} rental${n===1?"":"s"} to ${p.job}`);
+}
+
+/* ---------- labels ---------- */
+function range(s){ s=up(s); const m=s.match(/^([A-Z0-9]+)\s*-\s*([A-Z0-9]+)$/); if(!m) return s?s.split(/[\s,]+/):[];
+  const [a,b]=[m[1],m[2]]; if(/^\d+$/.test(a)){ const w=a.length,out=[]; for(let i=+a;i<=+b&&out.length<200;i++) out.push(String(i).padStart(w,"0")); return out; }
+  const out=[]; for(let c=a.charCodeAt(0);c<=b.charCodeAt(0)&&out.length<26;c++) out.push(String.fromCharCode(c)); return out; }
+function labelCodes(){
+  const x=($("#lx")?.value||"").split(/\n/).map(up).filter(Boolean); if(x.length) return x.slice(0,600);
+  const z=$("#lz").value, P=Math.max(0,Math.min(9,parseInt($("#lp").value)||0)), out=[];
+  for(const f of range($("#lf").value)) for(const b of range($("#lb").value)) for(const l of range($("#ll").value)){
+    if(!P) out.push([z,f,b,l].join("-")); else for(let p=1;p<=P;p++) out.push([z,f,b,l,p].join("-")); }
+  return out.slice(0,600);
+}
+function qrSvg(text){ if(!window.qrcode) return ""; const qr=qrcode(0,"M"); qr.addData(text); qr.make(); return qr.createSvgTag({cellSize:4,margin:0,scalable:true}); }
+function previewLabels(){ const c=labelCodes(); $("#lcount").textContent=c.length+" labels"+(c.length>=600?" (limit 600 per sheet)":""); $("#lprev").innerHTML=c.slice(0,6).map(k=>`<div class="lbl">${qrSvg(APP_URL+"#"+k)}<div>${label(k)}</div></div>`).join(""); }
+function sheetHtml(title, entries){
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+@page{size:letter;margin:.4in}body{font-family:Arial,sans-serif;margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:.12in}
+.l{border:1px solid #999;border-left:.22in solid var(--c);height:1.25in;display:flex;align-items:center;gap:.1in;padding:.08in;break-inside:avoid}
+.l svg{width:1.05in;height:1.05in;flex:none}.t{font:bold 20px/1.05 Arial Narrow,Arial,sans-serif;word-break:break-all}.s{font-size:10px;color:#444;margin-top:3px}
+p{font-size:12px}@media print{p{display:none}}</style></head><body><p>Print at 100% scale on letter paper, or on Avery-style sheets.</p><div class="g">`+
+  entries.map(([k,sub])=>{ const z=ZONES[k.split("-")[0]]; return `<div class="l" style="--c:${z?z[1]:"#222"}">${qrSvg(APP_URL+"#"+k)}<div><div class="t">${esc(k)}</div><div class="s">${esc(sub||(z?z[0]:""))}</div></div></div>`; }).join("")+`</div></body></html>`;
+}
+async function download(filename, data){
+  const type=filename.endsWith(".csv")?"text/csv":"text/html", u=URL.createObjectURL(new Blob([data],{type}));
+  const a=document.createElement("a"); a.href=u; a.download=filename; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000);
+}
+
+/* ---------- CSV ---------- */
+const COLS=["kind","name","tag","loc","keywords","qty","unit","min","client","campaign","job","notes","status","home"];
+function parseCSV(t){ const rows=[]; let r=[],f="",qt=false; const d=t.includes("\t")&&!t.split("\n")[0].includes(",")?"\t":",";
+  for(let i=0;i<t.length;i++){ const c=t[i]; if(qt){ if(c==='"'&&t[i+1]==='"'){f+='"';i++;} else if(c==='"') qt=false; else f+=c; }
+    else if(c==='"') qt=true; else if(c===d){r.push(f);f="";} else if(c==="\n"){r.push(f);rows.push(r);r=[];f="";} else if(c!=="\r") f+=c; }
+  if(f||r.length){r.push(f);rows.push(r);} return rows.filter(r=>r.some(x=>x.trim())); }
+function toCSV(){ const e=v=>{v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  return [COLS.join(","),...[...items.values()].map(i=>COLS.map(c=>e(i[c])).join(","))].join("\n"); }
+async function importRows(){
+  const rows=parseCSV($("#imp").value); if(rows.length<2) return toast("Paste a header row and at least one item");
+  const h=rows[0].map(x=>x.trim().toLowerCase()); let n=0;
+  for(const r of rows.slice(1)){ const o={}; h.forEach((k,i)=>{ if(COLS.includes(k)&&r[i]!=null&&r[i].trim()!=="") o[k]=r[i].trim(); });
+    if(!o.name) continue; o.kind=KINDS[o.kind]?o.kind:(o.kind==="small parts"?"part":"part"); o.loc=up(o.loc); o.tag=up(o.tag);
+    ["qty","min"].forEach(k=>{ if(o[k]!=null) o[k]=num(o[k]); }); if(o.kind==="rental"){ o.status=o.status||"In"; o.home=up(o.home)||o.loc; }
+    const id=(o.kind==="rental"&&o.tag)?o.tag:rid(); if(await saveItem({id,...o},"add",{to:o.loc})) n++;
+    await new Promise(r=>setTimeout(r,250)); }
+  toast(`Imported ${n} items`); $("#imp").value="";
+}
+
+/* ---------- sheets (panels) ---------- */
+function openSheet(html){ sheet=true; $("#ov").innerHTML=`<div class="veil" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const f=$("#ov input,#ov select"); }
+function closeSheet(){ sheet=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
+const X=`<button class="g" data-close="1" aria-label="Close">Close</button>`;
+function openItem(id){
+  const it=items.get(id); if(!it) return toast("Item not found");
+  const hist=logs.filter(l=>l.item===id).slice(0,6);
+  let acts=`<button class="p" data-act="move">Move</button>`;
+  if(it.kind==="rental") acts = it.status==="Out" ? `<button class="p" data-act="checkin">Check in</button><button data-act="move">Move</button>` : `<button class="p" data-act="checkout">Check out to job</button><button data-act="move">Move</button>${it.status!=="Repair"?`<button data-act="repair">Needs repair</button>`:`<button data-act="checkin">Back from repair</button>`}`;
+  if(it.kind==="giveaway") acts=`<button class="p" data-act="pull">Pull cases</button><button data-act="receive">Receive cases</button><button data-act="count">Fix count</button><button data-act="move">Move</button>`;
+  if(it.kind==="material"||it.kind==="part") acts+=`<button data-act="count">Update count</button>`;
+  if(it.kind==="build") acts+=["In progress","Ready","Shipped"].filter(s=>s!==(it.status||"In progress")).map(s=>`<button data-status="${s}">Mark ${s}</button>`).join("");
+  const dlx=[["Kind",KINDS[it.kind]],["Tag",it.tag],["Home spot",it.kind==="rental"&&it.home!==it.loc?it.home:""],["Job",it.job],["Client",it.client],["Campaign",it.campaign],["Per case",it.perCase],["Reorder at",it.min?it.min+" "+(it.unit||(it.kind==="giveaway"?"cases":"")):""],["Keywords",it.keywords],["Notes",it.notes],["Last change",it.updatedAt?ago(it.updatedAt)+(it.updatedBy?" by "+who(it.updatedBy):""):""]].filter(r=>r[1]);
+  openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
+  <div class="where"><div>${label(it.loc,true)}${it.loc&&ZONES[up(it.loc).split("-")[0]]?`<p class="small muted">${esc(ZONES[up(it.loc).split("-")[0]][0])}</p>`:""}</div>${it.loc?mapSvg(it.loc,true):""}</div>
+  ${it.kind==="giveaway"||((it.kind==="material"||it.kind==="part")&&it.qty!=null)?`<p><span class="qty">${esc(it.qty??0)}</span> ${esc(it.unit||(it.kind==="giveaway"?"cases on hand":"on hand"))}</p>`:""}
+  <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
+  <dl>${dlx.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
+  ${hist.length?`<h3>History</h3>${hist.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("")}`:""}
+  <div class="acts" data-item="${esc(id)}"><button data-act="edit">Edit</button><button class="g" data-act="del">Delete</button></div>`);
+}
+function openSpot(code){
+  const here=[...items.values()].filter(i=>up(i.loc)===code||up(i.loc).startsWith(code+"-")), z=ZONES[code.split("-")[0]];
+  openSheet(`<div class="shead"><div><p class="muted small" style="margin:0">${esc(z?z[0]:"Spot")}</p></div>${X}</div><div class="where">${label(code,true)}${mapSvg(code,true)}</div>
+  <h3>${here.length?here.length+" item"+(here.length>1?"s":"")+" here":"Nothing recorded here"}</h3>${here.map(rowHtml).join("")}
+  <div class="acts"><button class="p" data-newat="${esc(code)}">+ Add item here</button><button data-act="scanhere" data-spot2="${esc(code)}">Scan item to move here</button></div>`);
+}
+function fld(id,lab,val,type,extra){ return `<div><label for="${id}">${lab}</label><input id="${id}" ${type?`type="${type}"`:""} value="${esc(val??"")}" ${extra||""}></div>`; }
+function nextTag(){ let m=0; for(const i of items.values()){ const x=String(i.tag||"").match(/^R-(\d+)$/); if(x) m=Math.max(m,+x[1]); } return "R-"+String(m+1).padStart(4,"0"); }
+function editForm(it){
+  const k=it.kind||"part";
+  openSheet(`<div class="shead"><h2>${it.id?"Edit item":"New item"}</h2>${X}</div><form id="ef" data-id="${esc(it.id||"")}">
+  <label for="fk">Kind</label><select id="fk">${Object.entries(KINDS).map(([a,b])=>`<option value="${a}" ${a===k?"selected":""}>${b}</option>`).join("")}</select>
+  ${fld("fn","Name",it.name,"",'required placeholder="What people call it"')}
+  <div class="grid2">${fld("fl","Spot",it.loc,"",'placeholder="RNT-03-02-B-1" autocapitalize="characters"')}<div><label>&nbsp;</label><button type="button" data-scanto="fl" style="width:100%">Scan spot label</button></div>
+  ${k==="rental"?fld("ft","Asset tag",it.tag||nextTag()):""}${k==="build"?fld("fj","Job number",it.job):""}
+  ${k==="giveaway"?fld("fc","Client",it.client)+fld("fg","Campaign",it.campaign):""}
+  ${k==="giveaway"||k==="material"||k==="part"?fld("fq",k==="giveaway"?"Cases on hand":"Quantity",it.qty,"number",'inputmode="decimal"')+(k!=="giveaway"?fld("fu","Unit",it.unit,"",'placeholder="sheets, boxes, ft"'):fld("fpc","Units per case",it.perCase,"number"))+fld("fm","Flag when at or below",it.min,"number",'inputmode="decimal"'):""}</div>
+  ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
+  <label for="fo">Notes</label><textarea id="fo" rows="2">${esc(it.notes||"")}</textarea>
+  <div class="acts"><button class="p" type="submit">Save</button></div></form>`);
+  $("#fk").addEventListener("change",()=>editForm({...it,...readForm(it),kind:$("#fk").value}));
+}
+function readForm(base){
+  const v=id=>{ const e=$("#"+id); return e?e.value.trim():undefined; }, o={kind:v("fk"),name:v("fn"),loc:up(v("fl")),keywords:v("fw"),notes:v("fo")};
+  if(v("ft")!==undefined) o.tag=up(v("ft")); if(v("fj")!==undefined) o.job=v("fj"); if(v("fc")!==undefined){o.client=v("fc");o.campaign=v("fg");}
+  if(v("fq")!==undefined){ o.qty=v("fq")===""?null:num(v("fq")); o.min=v("fm")===""?null:num(v("fm")); } if(v("fu")!==undefined) o.unit=v("fu"); if(v("fpc")!==undefined) o.perCase=v("fpc")===""?null:num(v("fpc"));
+  return o;
+}
+function actForm(id,act){
+  const it=items.get(id), box=$("#actform"); const sc=t=>`<button type="button" data-scanto="${t}">Scan</button>`;
+  const f={move:`<div class="inline">${fld("a1","Move to spot","","",'autocapitalize="characters" placeholder="RNT-03-02-B-1"')}${sc("a1")}</div>`,
+    checkout:fld("a1","Job number or event","",""),
+    checkin:`<div class="inline">${fld("a1","Put back at",it.home||it.loc,"",'autocapitalize="characters"')}${sc("a1")}</div>`,
+    repair:fld("a1","What's wrong","",""),
+    pull:`<div class="grid2">${fld("a1","Cases taken","1","number",'inputmode="decimal"')}${fld("a2","For (ambassador or event)","","")}</div>`,
+    receive:fld("a1","Cases received","","number",'inputmode="decimal"'),
+    count:fld("a1","Counted on hand",it.qty??"","number",'inputmode="decimal"')}[act];
+  box.innerHTML=`<form id="af" data-act2="${act}" class="note">${f}<div class="acts"><button class="p" type="submit">Save</button><button type="button" class="g" data-cancel="1">Cancel</button></div></form>`;
+  const i=$("#a1"); if(i){ i.focus(); i.select&&i.select(); }
+}
+async function doAct(id,act){
+  const it={...items.get(id)}, a1=($("#a1")?.value||"").trim(), a2=($("#a2")?.value||"").trim(); let ok;
+  if(act==="move"){ const to=up(a1); if(!to) return toast("Enter a spot"); const from=it.loc; it.loc=to; if(it.kind==="rental"&&it.status!=="Out") it.home=to; ok=await saveItem(it,"move",{from,to}); }
+  if(act==="checkout"){ if(!a1) return toast("Enter the job"); it.status="Out"; it.job=a1; ok=await saveItem(it,"out",{job:a1,from:it.loc}); }
+  if(act==="checkin"){ const to=up(a1)||it.home||it.loc; it.status="In"; it.job=""; it.loc=to; it.home=to; ok=await saveItem(it,"in",{to}); }
+  if(act==="repair"){ it.status="Repair"; it.notes=a1?[it.notes,"Repair: "+a1].filter(Boolean).join("\n"):it.notes; ok=await saveItem(it,"repair",{note:a1}); }
+  if(act==="pull"){ const n=num(a1); if(n<=0) return toast("Enter how many"); if(n>num(it.qty)&&!confirmOver(it,n)) return; it.qty=num(it.qty)-n; ok=await saveItem(it,"pull",{qty:n,note:a2}); }
+  if(act==="receive"){ const n=num(a1); if(n<=0) return toast("Enter how many"); it.qty=num(it.qty)+n; ok=await saveItem(it,"receive",{qty:n}); }
+  if(act==="count"){ if(a1==="") return toast("Enter the count"); it.qty=num(a1); ok=await saveItem(it,"count",{qty:it.qty}); }
+  if(ok){ toast("Saved"); openItem(id); }
+}
+function confirmOver(it,n){ toast(`Only ${num(it.qty)} on hand. Fix the count first if that's wrong.`); return false; }
+
+/* ---------- events ---------- */
+document.addEventListener("click", async e=>{
+  const t=e.target.closest("[data-pack],[data-tick],[data-repick],[data-pickit],[data-tab],[data-open],[data-spot],[data-kind],[data-act],[data-close],[data-newat],[data-scanto],[data-status],[data-cancel]"); if(!t) return;
+  if(t.dataset.close && e.target!==t && !e.target.closest("button[data-close]")) return;
+  if(t.dataset.tab){ e.preventDefault(); if(t.dataset.tab==="pack") curPack=null; return setView(t.dataset.tab); }
+  if(t.dataset.pack){ curPack=t.dataset.pack; render(); return window.scrollTo(0,0); }
+  if(t.dataset.tick!=null){ const p=packs.get(curPack), l=p.lines[+t.dataset.tick]; l.done=t.checked; return savePack({...p}); }
+  if(t.dataset.repick!=null) return repick(+t.dataset.repick);
+  if(t.dataset.pickit!=null){ const p=packs.get(curPack); p.lines[+t.dataset.li].item=t.dataset.pickit||null; closeSheet(); return savePack({...p}); }
+  if(t.dataset.close) return closeSheet();
+  if(t.dataset.open!=null){ if(t.dataset.open) openItem(t.dataset.open); return; }
+  if(t.dataset.spot) return openSpot(t.dataset.spot);
+  if(t.dataset.kind!=null){ kindF=t.dataset.kind; return render(); }
+  if(t.dataset.newat) return editForm({loc:t.dataset.newat,kind:t.dataset.newat.startsWith("RNT")?"rental":t.dataset.newat.startsWith("GVY")?"giveaway":"part"});
+  if(t.dataset.scanto){ const id=t.dataset.scanto; return scan(txt=>{ const r=resolve(txt); $("#"+id).value=r&&r.spot?r.spot:up(txt.split("#").pop()); }); }
+  if(t.dataset.cancel){ $("#actform").innerHTML=""; return; }
+  const id=t.closest("[data-item]")?.dataset.item;
+  if(t.dataset.status){ const it={...items.get(id),status:t.dataset.status}; if(await saveItem(it,"status",{note:t.dataset.status})) openItem(id); return; }
+  const a=t.dataset.act;
+  if(a==="scan") return scan(null);
+  if(a==="new") return editForm({kind:kindF||"part"});
+  if(a==="newgive") return editForm({kind:"giveaway",loc:"GVY-"});
+  if(a==="scanout"||a==="scanin") return scan(txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); openItem(r.item.id); actForm(r.item.id,a==="scanout"?"checkout":"checkin"); });
+  if(a==="scanhere"){ const code=t.dataset.spot2; return scan(async txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); const it={...r.item},from=it.loc; it.loc=code; if(it.kind==="rental"&&it.status!=="Out") it.home=code; if(await saveItem(it,"move",{from,to:code})){ toast("Moved "+it.name); openSpot(code);} }); }
+  if(["move","checkout","checkin","repair","pull","receive","count"].includes(a)) return actForm(id,a);
+  if(a==="edit") return editForm(items.get(id));
+  if(a==="del"){ if(t.dataset.sure) return delItem(items.get(id)); t.dataset.sure=1; t.textContent="Tap again to delete"; return; }
+  if(a==="dllabels"){ const c=labelCodes(); if(!c.length) return toast("No labels to make"); return download("spot-labels.html",sheetHtml("Spot labels",c.map(k=>[k]))); }
+  if(a==="dltags"){ const r=[...items.values()].filter(i=>i.kind==="rental"&&i.tag).sort((a,b)=>a.tag.localeCompare(b.tag)); if(!r.length) return toast("No rentals with tags yet"); return download("rental-tags.html",sheetHtml("Rental tags",r.map(i=>[i.tag,i.name]))); }
+  if(a==="import") return importRows();
+  if(a==="makepack") return makePack();
+  if(a==="packs"){ curPack=null; return render(); }
+  if(a==="packout"){ t.disabled=true; return packOut(); }
+  if(a==="packcopy"){ const p=packs.get(curPack); const txt=p.name+(p.job?" ("+p.job+")":"")+"\n"+p.lines.map(l=>{ const it=l.item&&items.get(l.item); return (l.done?"✅ ":"☐ ")+(l.qty>1?l.qty+"x ":"")+(it?it.name+" — "+(it.loc||"no spot"):l.text+" — not found"); }).join("\n");
+    try{ await navigator.clipboard.writeText(txt); toast("Copied. Paste it back into Slack."); }catch(_){ toast("Copy was blocked"); } return; }
+  if(a==="delpack"){ if(!t.dataset.sure){ t.dataset.sure=1; t.textContent="Tap again to delete"; return; } try{ await db.collection("packs").doc(curPack).delete(); packs.delete(curPack); curPack=null; render(); toast("List deleted"); }catch(_){ toast("Couldn't delete"); } return; }
+  if(a==="export") return download("inventory.csv",toCSV());
+  if(a==="copycsv"){ try{ await navigator.clipboard.writeText(toCSV()); toast("Copied. Paste into a spreadsheet."); }catch(_){ toast("Copy was blocked"); } return; }
+  if(a==="clearsamples"){ if(!t.dataset.sure){ t.dataset.sure=1; t.textContent="Tap again to remove samples"; return; } for(const i of [...items.values()].filter(i=>i.sample)){ try{ await db.collection("items").doc(i.id).delete(); items.delete(i.id);}catch(_){} } toast("Samples removed"); render(); }
+});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape"&&stopScan) return stopScan();
+  if(e.key==="Escape"&&sheet) return closeSheet();
+  if(e.key==="Enter"&&e.target.classList.contains("row")) return e.target.click();
+  if(e.key==="Enter"&&e.target.id==="q"){ const r=resolve(e.target.value); if(r&&(r.item||r.spot)){ e.preventDefault(); e.target.value=""; q=""; $("#res").innerHTML=resList(search("")); go(r.item?(r.item.tag||"item-"+r.item.id):r.spot); } }
+});
+document.addEventListener("input", e=>{ if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zfblpx]$/.test(e.target.id)) previewLabels(); });
+document.addEventListener("submit", async e=>{
+  e.preventDefault(); const f=e.target;
+  if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
+    const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
+    const it={...(prev||{}),...o,id}; if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
+    if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(id); } }
+  if(f.id==="af") doAct(f.closest("[data-item]").dataset.item, f.dataset.act2);
+});
+function route(){ const h=decodeURIComponent(location.hash.slice(1)); if(h&&loaded) go(h); }
+window.addEventListener("hashchange", route);
+
+/* ---------- boot ---------- */
+render();
+function showLogin(msg){
+  $("#tabs").innerHTML=""; $("#who").hidden=true;
+  $("#main").innerHTML=`<form class="login" id="lg"><h2>Sign in</h2><p class="muted">Use the email and password the inventory owner set up for you.</p>
+  ${fld("le","Email","","email",'autocomplete="username" required')}${fld("lpw","Password","","password",'autocomplete="current-password" required')}
+  <p class="small" style="color:var(--bad)" id="lerr">${esc(msg||"")}</p><div class="acts"><button class="p" type="submit">Sign in</button></div></form>`;
+  $("#lg").addEventListener("submit",async e=>{ e.preventDefault(); e.stopPropagation(); $("#lerr").textContent="Signing in…";
+    const {error}=await sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lpw").value}); if(error) $("#lerr").textContent="That email and password didn't work."; });
+}
+let started=false;
+function start(u){
+  if(started) return; started=true;
+  me=(u.user_metadata&&(u.user_metadata.name||u.user_metadata.full_name))||String(u.email||"").split("@")[0]||"Someone";
+  const w=$("#who"); w.hidden=false; w.textContent=me; w.title="Signed in as "+(u.email||me)+". Tap twice to sign out.";
+  w.onclick=async()=>{ if(!w.dataset.sure){ w.dataset.sure=1; w.textContent="Sign out?"; setTimeout(()=>{ delete w.dataset.sure; w.textContent=me; },3000); return; } await sb.auth.signOut(); location.reload(); };
+  db=makeStore(sb); render();
+  const timer=setTimeout(()=>{ if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Still connecting…</b><br>Check your internet connection.</div>`; },10000);
+  db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
+    if(!sheet) render(); if(first) route(); },
+    err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty">Couldn't load the inventory. Reload the page to try again.</div>`; });
+  db.collection("packs").onSnapshot(s=>{ packs=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); if(view==="pack"&&!sheet) render(); },()=>{});
+  db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
+}
+(async()=>{
+  const cfg=window.WH_CONFIG||{};
+  if(!cfg.supabaseUrl||!cfg.supabaseAnonKey||!window.supabase){ $("#main").innerHTML=`<div class="empty"><b>Almost there.</b><br>Add your Supabase address and key to config.js to connect the database.</div>`; return; }
+  sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
+  sb.auth.onAuthStateChange((ev,ses)=>{ if(ses&&ses.user) start(ses.user); });
+  const {data}=await sb.auth.getSession(); if(data&&data.session) start(data.session.user); else showLogin();
+})();
+if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
