@@ -19,8 +19,8 @@
    PICTURE: the live search and its results, each with a big address label; the item sheet's label is the hero.
    COLOUR and TYPE: white ground, graphite ink, rack-beam orange accent, zone tape colours on labels; Barlow Condensed for codes, Barlow for text.
    LAYOUT: sticky orange top bar with tabs, one centred column up to 760px, bottom-sheet panels on phones. */
-:root{color-scheme:light dark;--bg:light-dark(#fdfaf1,#121a22);--ink:light-dark(#14212e,#eef3f7);--mut:light-dark(#5b6670,#a3b0bc);--line:light-dark(#e6e0d0,#26323d);--card:light-dark(#f5f0e2,#1a242e);--sky:light-dark(#8fd0f5,#2b6f99);--skyink:light-dark(#0d2a40,#ffffff);--acc:#1f78bd;--acc2:light-dark(#1a68a6,#7cc4f2);--ok:light-dark(#1d7a46,#4fd18b);--bad:light-dark(#c0262d,#ff6b70)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#fdfaf1,#121a22);--ink:light-dark(#14212e,#eef3f7);--mut:light-dark(#5b6670,#a3b0bc);--line:light-dark(#e6e0d0,#26323d);--card:light-dark(#f5f0e2,#1a242e);--sky:light-dark(#8fd0f5,#2b6f99);--skyink:light-dark(#0d2a40,#ffffff);--acc:#1f78bd;--acc2:light-dark(#1a68a6,#7cc4f2);--ok:light-dark(#1d7a46,#4fd18b);--bad:light-dark(#c0262d,#ff6b70)}
+
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.code{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
@@ -563,10 +563,10 @@ function start(u){
   const w=$("#who"); w.hidden=false; w.textContent=me; w.title="Signed in as "+(u.email||me)+". Tap twice to sign out.";
   w.onclick=async()=>{ if(!w.dataset.sure){ w.dataset.sure=1; w.textContent="Sign out?"; setTimeout(()=>{ delete w.dataset.sure; w.textContent=me; },3000); return; } await sb.auth.signOut(); location.reload(); };
   db=makeStore(sb); render();
-  const timer=setTimeout(()=>{ if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Still connecting…</b><br>Check your internet connection.</div>`; },10000);
+  const timer=setTimeout(()=>{ if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Still connecting…</b><br>Check your internet connection, then reload the page.</div>`; },10000);
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
     if(!sheet) render(); if(first) route(); },
-    err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty">Couldn't load the inventory. Reload the page to try again.</div>`; });
+    err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
   db.collection("packs").onSnapshot(s=>{ packs=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); if(view==="pack"&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
 }
@@ -574,7 +574,7 @@ function start(u){
   const cfg=window.WH_CONFIG||{};
   if(!cfg.supabaseUrl||!cfg.supabaseAnonKey||!window.supabase){ $("#main").innerHTML=`<div class="empty"><b>Almost there.</b><br>Add your Supabase address and key to config.js to connect the database.</div>`; return; }
   sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
-  sb.auth.onAuthStateChange((ev,ses)=>{ if(ses&&ses.user) start(ses.user); });
+  sb.auth.onAuthStateChange((ev,ses)=>{ if(ses&&ses.user) setTimeout(()=>start(ses.user),0); });
   const {data}=await sb.auth.getSession(); if(data&&data.session) start(data.session.user); else showLogin();
 })();
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
