@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Warehouse Inventory</title>
-<meta name="theme-color" content="#f26419">
+<meta name="theme-color" content="#8fd0f5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -19,7 +19,7 @@
    PICTURE: the live search and its results, each with a big address label; the item sheet's label is the hero.
    COLOUR and TYPE: white ground, graphite ink, rack-beam orange accent, zone tape colours on labels; Barlow Condensed for codes, Barlow for text.
    LAYOUT: sticky orange top bar with tabs, one centred column up to 760px, bottom-sheet panels on phones. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141618);--ink:light-dark(#16181b,#eef0f2);--mut:light-dark(#5d636b,#a3aab3);--line:light-dark(#e3e5e8,#2b2f34);--card:light-dark(#f5f6f7,#1d2024);--acc:#f26419;--acc2:light-dark(#c24a08,#ff8a4c);--ok:light-dark(#1d7a46,#4fd18b);--bad:light-dark(#c0262d,#ff6b70)}
+:root{color-scheme:light dark;--bg:light-dark(#fdfaf1,#121a22);--ink:light-dark(#14212e,#eef3f7);--mut:light-dark(#5b6670,#a3b0bc);--line:light-dark(#e6e0d0,#26323d);--card:light-dark(#f5f0e2,#1a242e);--sky:light-dark(#8fd0f5,#2b6f99);--skyink:light-dark(#0d2a40,#ffffff);--acc:#1f78bd;--acc2:light-dark(#1a68a6,#7cc4f2);--ok:light-dark(#1d7a46,#4fd18b);--bad:light-dark(#c0262d,#ff6b70)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -31,11 +31,11 @@ button.p{background:var(--acc);border-color:var(--acc);color:#fff}button.g{backg
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.row:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
 label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weight:500}
-.top{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff}
+.top{position:sticky;top:0;z-index:5;background:var(--sky);color:var(--skyink);box-shadow:0 1px 0 #0d2a4022}
 .bar{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 16px 0}
 .bar h1{flex:1}.tabs{max-width:760px;margin:auto;display:flex;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
-.tabs a{flex:none;color:#fff;text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
-.tabs a.on{opacity:1;border-color:#fff}
+.tabs a{flex:none;color:var(--skyink);text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
+.tabs a.on{opacity:1;border-color:var(--skyink)}
 main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .search{display:flex;gap:8px;position:sticky;top:96px;z-index:4;background:var(--bg);padding:6px 0 10px}
 .search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
@@ -78,7 +78,7 @@ ol,ul{padding-left:22px}li{margin:4px 0}a{color:var(--acc2)}
 .pl{grid-template-columns:auto minmax(0,1fr) auto;cursor:default}.pl [data-open]{cursor:pointer}.pl.done{opacity:.55}.pl.done .nm{text-decoration:line-through}
 .ck{margin:0;display:flex;align-items:center;justify-content:center;width:44px;height:44px}.ck input{width:26px;height:26px;min-height:0;accent-color:var(--acc)}
 button.small{min-height:32px;padding:0 6px;font-size:14px}
-.tabs:empty{height:12px}.hb{background:#fff2;border-color:#fff6;color:#fff;min-height:36px;font-size:14px;padding:0 12px}
+.tabs:empty{height:12px}.hb{background:#ffffff55;border-color:#0d2a4033;color:var(--skyink);min-height:36px;font-size:14px;padding:0 12px}
 .scanbox{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}.scanbox video{flex:1;width:100%;object-fit:cover;min-height:0}
 .scanbox .aim{position:absolute;left:12%;right:12%;top:30%;height:26%;border:3px solid var(--acc);border-radius:14px;box-shadow:0 0 0 100vmax #0006;pointer-events:none}
 .scanbox .sb{display:flex;gap:8px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000}.scanbox .sb button{flex:1}
