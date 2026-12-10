@@ -4,6 +4,10 @@ create table if not exists public.log   (id text primary key, data jsonb not nul
 create table if not exists public.packs (id text primary key, data jsonb not null, updated_at timestamptz not null default now());
 create index if not exists log_updated_at on public.log (updated_at desc);
 
+-- Let signed-in users reach the tables (newer Supabase projects don't grant this automatically).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.items, public.log, public.packs to authenticated;
+
 -- Only signed-in team members can read or change anything.
 alter table public.items enable row level security;
 alter table public.log   enable row level security;
