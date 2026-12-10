@@ -53,6 +53,7 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .big small{font:500 11px Barlow,sans-serif;opacity:.7;padding:4px 0 6px}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
 .tag.out{background:var(--acc);color:#fff;border-color:var(--acc)}.tag.low,.tag.rep{background:var(--bad);color:#fff;border-color:var(--bad)}.tag.in{color:var(--ok)}
+.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.rstep button{min-width:48px;min-height:44px;font-size:20px}.rstep .qty{min-width:28px;text-align:center}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 16px}
 .stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.stat b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}.stat span{font-size:14px;color:var(--mut)}
 .muted{color:var(--mut)}.small{font-size:14px}.empty{padding:28px 16px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:12px}
@@ -156,7 +157,7 @@ function label(code, big){
 }
 function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part") && it.min>0 && num(it.qty) <= num(it.min); }
 function badge(it){
-  if(it.kind==="rental"){ const s=it.status||"In"; return `<span class="tag ${s==="Out"?"out":s==="Repair"?"rep":"in"}">${esc(s)}${s==="Out"&&it.job?" · "+esc(it.job):""}</span>`; }
+  if(it.kind==="rental"){ const s=it.status||"In", b=num(it.broken); return `<span class="tag ${s==="Out"?"out":s==="Repair"?"rep":"in"}">${esc(s)}${s==="Out"&&it.job?" · "+esc(it.job):""}</span>${b>0?` <span class="tag rep">🔧 ${b} need${b===1?"s":""} repair</span>`:""}`; }
   if(it.kind==="build") return `<span class="tag">${esc(it.status||"In progress")}</span>`;
   if(it.qty!=null && it.qty!=="") return `<span class="tag${isLow(it)?" low":""}">${esc(it.qty)} ${esc(gUnit(it))}${isLow(it)?" · low":""}</span>`;
   return "";
@@ -267,12 +268,12 @@ function vMat(){
   ${["Sheet goods","Lumber","Metal stock","Other","Small parts"].filter(k=>z[k]).map(k=>`<h3>${esc(k)}</h3>${z[k].sort((a,b)=>a.name.localeCompare(b.name)).map(rowHtml).join("")}`).join("") || `<div class="empty">No materials yet. Tap Add item and pick Material.</div>`}`;
 }
 function vRentals(){
-  const r=[...items.values()].filter(i=>i.kind==="rental"), out=r.filter(i=>i.status==="Out"), rep=r.filter(i=>i.status==="Repair");
+  const r=[...items.values()].filter(i=>i.kind==="rental"), out=r.filter(i=>i.status==="Out"), rep=r.filter(i=>i.status==="Repair"||num(i.broken)>0), nb=r.reduce((a,i)=>a+num(i.broken)+(i.status==="Repair"&&!num(i.broken)?1:0),0);
   const jobs={}; out.forEach(i=>(jobs[i.job||"No job"] ||= []).push(i));
-  return `<h2>Rentals</h2><div class="stats"><div class="stat"><b>${r.length-out.length-rep.length}</b><span>In</span></div><div class="stat"><b>${out.length}</b><span>Out</span></div><div class="stat"><b>${rep.length}</b><span>In repair</span></div></div>
+  return `<h2>Rentals</h2><div class="stats"><div class="stat"><b>${r.filter(i=>i.status!=="Out"&&i.status!=="Repair").length}</b><span>In</span></div><div class="stat"><b>${out.length}</b><span>Out</span></div><div class="stat${nb?" bad":""}"><b>${nb}</b><span>Need repair</span></div></div>
   <div class="acts"><button class="p" data-act="scanout">Scan to check out</button><button data-act="scanin">Scan to check in</button></div>
   ${Object.keys(jobs).sort().map(j=>`<h3>Out on ${esc(j)} <span class="muted small">${jobs[j].length} items</span></h3>${jobs[j].map(rowHtml).join("")}`).join("")}
-  ${rep.length?`<h3>In repair</h3>${rep.map(rowHtml).join("")}`:""}
+  ${rep.length?`<h3 class="badh">🔧 Need repair <span class="muted small">${nb} total</span></h3>${rep.map(rowHtml).join("")}`:""}
   <h3>All rentals</h3>${r.length?r.sort((a,b)=>String(a.tag).localeCompare(b.tag)).map(rowHtml).join(""):`<div class="empty">No rentals yet. Add one with its R- tag.</div>`}`;
 }
 function planned(itemId){ let n=0; for(const f of fests.values()) for(const l of f.lines||[]) if(l.item===itemId&&!l.sent) n+=num(l.qty); return n; }
@@ -330,7 +331,7 @@ function vLog(){
 }
 function logText(l){
   const n=`<b>${esc(l.name)}</b>`;
-  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${n} to ${esc(l.job)}`,in:`Checked in ${n} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
+  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${n} to ${esc(l.job)}`,in:`Checked in ${n} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
 }
 function vSetup(){
   return `<h2>Setup</h2>
@@ -506,7 +507,7 @@ function openItem(id){
   const it=items.get(id); if(!it) return toast("Item not found");
   const hist=logs.filter(l=>l.item===id).slice(0,6);
   let acts=`<button class="p" data-act="move">Move</button>`;
-  if(it.kind==="rental") acts = it.status==="Out" ? `<button class="p" data-act="checkin">Check in</button><button data-act="move">Move</button>` : `<button class="p" data-act="checkout">Check out to job</button><button data-act="move">Move</button>${it.status!=="Repair"?`<button data-act="repair">Needs repair</button>`:`<button data-act="checkin">Back from repair</button>`}`;
+  if(it.kind==="rental") acts = it.status==="Out" ? `<button class="p" data-act="checkin">Check in</button><button data-act="move">Move</button>` : `<button class="p" data-act="checkout">Check out to job</button><button data-act="move">Move</button>${it.status==="Repair"?`<button data-act="checkin">Back from repair</button>`:""}`;
   if(it.kind==="giveaway") acts=`<button class="p" data-act="pull">Log a pull</button><button data-act="receive">Receive more</button><button data-act="move">Move</button>`;
   if(it.kind==="material"||it.kind==="part") acts+=`<button data-act="count">Update count</button>`;
   if(it.kind==="build") acts+=["In progress","Ready","Shipped"].filter(s=>s!==(it.status||"In progress")).map(s=>`<button data-status="${s}">Mark ${s}</button>`).join("");
@@ -514,6 +515,7 @@ function openItem(id){
   openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
   <div class="where"><div>${label(it.loc,true)}${it.loc&&ZONES[up(it.loc).split("-")[0]]?`<p class="small muted">${esc(ZONES[up(it.loc).split("-")[0]][0])}</p>`:""}</div>${it.loc?mapSvg(it.loc,true):""}</div>
   ${it.kind==="giveaway"?stepper(it,true):((it.kind==="material"||it.kind==="part")&&it.qty!=null)?`<p><span class="qty">${esc(it.qty??0)}</span> ${esc(it.unit||"on hand")}</p>`:""}
+  ${it.kind==="rental"?`<div class="repbox"><div><b>Need repair</b><span class="small muted">${it.qty>1?`of ${esc(it.qty)} total`:"tap + if it's damaged"}</span></div><div class="rstep"><button type="button" data-rep="-1" data-rid="${esc(id)}" aria-label="One less">−</button><span class="qty${num(it.broken)>0?" bad":""}">${num(it.broken)}</span><button type="button" data-rep="1" data-rid="${esc(id)}" aria-label="One more">+</button></div></div>`:""}
   <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
   <dl>${dlx.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
   ${hist.length?`<h3>History</h3>${hist.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("")}`:""}
@@ -616,6 +618,8 @@ function confirmOver(it,n){ toast(`Only ${num(it.qty)} on hand. Fix the count fi
 
 /* ---------- events ---------- */
 document.addEventListener("click", async e=>{
+  const rb=e.target.closest("[data-rep]"); if(rb){ const it={...items.get(rb.dataset.rid)}; const max=num(it.qty)>0?num(it.qty):1, b=Math.min(max,Math.max(0,num(it.broken)+ +rb.dataset.rep)); if(b===num(it.broken)) return toast(b?"That's all of them":"None need repair");
+    it.broken=b; rb.disabled=true; if(await saveItem(it,"broken",{n:b})) openItem(it.id); return; }
   const q=e.target.closest("[data-q]"); if(q){ return bumpQty(q.closest("[data-sid]").dataset.sid, +q.dataset.q); }
   const pl=e.target.closest("[data-pallet]"); if(pl){ const el=$("#fl"); el.value=pl.dataset.pallet; el.dispatchEvent(new Event("input",{bubbles:true})); document.querySelectorAll("[data-pallet]").forEach(b=>b.classList.toggle("on",b===pl)); return; }
   if(e.target.closest(".step")) return;
