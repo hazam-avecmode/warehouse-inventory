@@ -39,6 +39,8 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weigh
 .tabs{max-width:760px;margin:auto;display:flex;justify-content:safe center;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs a{flex:none;color:var(--skyink);text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
 .tabs a.on{opacity:1;border-color:var(--skyink)}
+@media(min-width:700px){.tabs{flex-wrap:wrap;max-width:1000px;overflow:visible;justify-content:center}.tabs a{padding:10px 11px 8px}}
+@media(max-width:699px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);justify-content:flex-start}}
 main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .search{display:flex;gap:8px;background:var(--bg);padding:6px 0 10px}
 .search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
@@ -290,6 +292,7 @@ function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window
 function render(){
   $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button><button class="wtf" data-act="whatsin">📷 What the hell is this?</button>`;
   const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}${k==="vinyl"&&vLowN()?` <span class="cnt">${vLowN()}</span>`:""}${k==="materials"&&mLowN()?` <span class="cnt">${mLowN()}</span>`:""}${k==="p3d"&&p3LowN()?` <span class="cnt">${p3LowN()}</span>`:""}</a>`).join("");
+  setTimeout(()=>$("#tabs a.on")?.scrollIntoView({block:"nearest",inline:"center"}),0);
   const m=$("#main");
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
   m.innerHTML = ({builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
