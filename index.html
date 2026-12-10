@@ -190,9 +190,20 @@ function go(raw){ const r=resolve(raw); if(!r) return; if(r.item) openItem(r.ite
 /* ---------- scanning ---------- */
 function photoScan(cb){ scanCb=cb; const c=$("#cam"); c.value=""; c.click(); }
 let stopScan=null;
+function camHelp(cb,msg){
+  openSheet(`<div class="shead"><h2>Camera didn't open</h2>${X}</div><p>${msg}</p><p class="small muted">You can also type the code in the search box, or use a USB scanner there.</p>
+  <div class="acts"><button class="p" id="camretry">Try again</button><button id="camphoto">Pick a photo instead</button></div>`);
+  $("#camretry").onclick=()=>{ closeSheet(); scan(cb); }; $("#camphoto").onclick=()=>{ closeSheet(); photoScan(cb); };
+}
 async function scan(cb){
-  if(!navigator.mediaDevices?.getUserMedia) return photoScan(cb);
-  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280}},audio:false}); }catch(_){ return photoScan(cb); }
+  if(!navigator.mediaDevices?.getUserMedia) return camHelp(cb,"This browser can't open the camera here. Make sure you're on the https:// address of the app.");
+  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280}},audio:false}); }
+  catch(e1){ try{ stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false}); }
+    catch(e){ const n=e.name||e1.name;
+      return camHelp(cb, n==="NotAllowedError"||n==="SecurityError" ? "The camera is blocked for this site. Click the camera or lock icon in the address bar and set Camera to Allow, then try again. On a Mac, also check System Settings → Privacy & Security → Camera and turn on your browser."
+        : n==="NotFoundError"||n==="OverconstrainedError" ? "No camera was found on this device."
+        : n==="NotReadableError" ? "Another app is using the camera. Close it (Zoom, FaceTime, Photo Booth) and try again."
+        : "The camera couldn't start ("+esc(n||"unknown error")+")."); } }
   const box=document.createElement("div"); box.className="scanbox";
   box.innerHTML=`<video playsinline muted autoplay></video><div class="aim"></div><p>Point at a QR code or barcode</p><div class="sb"><button data-x="photo">Take a photo instead</button><button class="p" data-x="close">Cancel</button></div>`;
   document.body.append(box); const v=box.querySelector("video"); v.srcObject=stream; try{ await v.play(); }catch(_){}
