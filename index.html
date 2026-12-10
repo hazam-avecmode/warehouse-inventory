@@ -133,7 +133,7 @@ const who = id => id || "Someone";
 function label(code, big){
   code = up(code); if(!code) return '<span class="muted small">No spot set</span>';
   const parts = code.split("-"), z = ZONES[parts[0]], col = z ? z[1] : "#16181b";
-  const nm = parts.length===5 ? ["zone","side","section","shelf","bin"] : ["zone","spot","","",""];
+  const nm = parts.length===4 ? ["zone","section","shelf","bin"] : parts.length===5 ? ["zone","side","section","shelf","bin"] : ["zone","spot","","",""];
   return `<span class="lab${big?" big":""}">` + parts.map((p,i)=>`<span${i===0?` style="background:${col}"`:""}>${esc(p)}${big?`<small>${nm[i]||""}</small>`:""}</span>`).join("") + `</span>`;
 }
 function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part") && it.min>0 && num(it.qty) <= num(it.min); }
@@ -276,12 +276,12 @@ function vSetup(){
   return `<h2>Setup</h2>
   <h3>Print spot labels</h3><p class="small muted">Each label has the address in large type and a QR code. Scanning it with any phone camera opens this app straight to that spot.</p>
   <div class="grid2"><div><label for="lz">Zone</label><select id="lz">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}" ${k==="RNT"?"selected":""}>${k} · ${v[0]}</option>`).join("")}</select></div>
-  <div><label for="lf">Sides</label><input id="lf" value="3-4"></div><div><label for="lb">Sections</label><input id="lb" value="A-E"></div>
+  <div><label for="lb">Sections</label><input id="lb" value="A-K"></div>
   <div><label for="ll">Shelves</label><input id="ll" value="1-3"></div><div><label for="lp">Bins</label><input id="lp" value="L M R"></div>
   <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-1&#10;OUT-1&#10;RCV-1"></textarea></div></div>
   <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
-  <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-3-C-2-L,lighting uplight wash"></textarea>
+  <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-C-2-L,lighting uplight wash"></textarea>
   <div class="acts"><button class="p" data-act="import">Import rows</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
   ${[...items.values()].some(i=>i.sample)?`<h3>Sample data</h3><p class="small muted">The app started with a few example items so you can try it.</p><div class="acts"><button data-act="clearsamples">Remove sample items</button></div>`:""}`;
 }
@@ -289,7 +289,8 @@ function vSetup(){
 
 /* ---------- map (feet, north up; from the zoning plan, approximate) ---------- */
 const MAPZ=[["WLD",[[0,2,30,18]]],["WOD",[[37,2,30,18]]],["MAT",[[31,2,5,20],[68,2,5,20],[1,24,5,21]]],["CNC",[[0,47,18,30]]],["BLD",[[20,40,62,30]]],["ARC",[[0,82,4,53]]],["RCV",[[84,22,16,48]]],["OUT",[[84,120,16,25]]],["GVY",[[83,146,16,5]]]];
-const ROWS=[["SML",72,["1","2"]],["RNT",96,["3","4"]],["RNT",123,["5","6"]]];
+const LET="ABCDEFGHJKLMNPQRSTUVWXYZ";
+const ROWS=[["SML",72,[0,1]],["RNT",96,[0,1]],["RNT",123,[2,3]]];
 function countIn(pre){ let n=0; for(const i of items.values()) if(up(i.loc)===pre||up(i.loc).startsWith(pre+"-")) n++; return n; }
 function mapSvg(hi, small){
   const his=(Array.isArray(hi)?hi:[hi]).map(up).filter(Boolean); hi=his.join(", ");
@@ -299,26 +300,26 @@ function mapSvg(hi, small){
   g+=`<rect x="0" y="153" width="100" height="44" fill="var(--card)" stroke="var(--line)" stroke-width=".4"/><text x="50" y="177" class="mt">Offices</text>`;
   for(const y of [35,58,108,137]) g+=`<line x1="100" x2="100" y1="${y-5}" y2="${y+5}" stroke="var(--acc)" stroke-width="2"/>`;
   for(const [z,rs] of MAPZ){ rs.forEach((r,i)=>{ g+=`<g ${small?"":`data-spot="${z}" class="hit"`}>${rect(...r,zc(z),on(z))}${i===0||z==="MAT"?`<text x="${r[0]+r[2]/2}" y="${r[1]+r[3]/2+1.4}" class="mz">${z}</text>`:""}</g>`; }); }
-  for(const [z,y0,faces] of ROWS){ faces.forEach((f,fi)=>{ for(let b=1;b<=5;b++){ const x=84-12*b, y=y0+fi*4, code=`${z}-${f}-${"ABCDE"[b-1]}`, lit=onRow(code);
+  for(const [z,y0,faces] of ROWS){ faces.forEach((f,fi)=>{ for(let b=1;b<=5;b++){ const x=84-12*b, y=y0+fi*4, code=`${z}-${LET[f*5+b-1]}`, lit=onRow(code);
       g+=`<g ${small?"":`data-spot="${code}" class="hit"`}>${rect(x,y,12,4,zc(z),lit)}</g>`; }
-    g+=`<text x="${fi?22.5:22.5}" y="${y0+fi*4+3}" class="mf">${f}</text>`; });
+    g+=`<text x="${fi?22.5:22.5}" y="${y0+fi*4+3}" class="mf">${LET[f*5]}–${LET[f*5+4]}</text>`; });
     g+=`<text x="54" y="${y0-1.2}" class="ml">${z==="SML"?"Row 1 · Small parts":z+" · row "+(y0>100?3:2)}</text>`; }
   if(!small) g+=`<text x="96" y="4" class="ml" text-anchor="end">N ↑</text>`;
   return `<svg viewBox="-1 -1 102 199" class="map${small?" mini":""}" role="img" aria-label="Warehouse map${hi?", "+esc(hi)+" highlighted":""}">${g}</svg>`;
 }
 function vMap(){
   const zs=Object.entries(ZONES);
-  return `<h2>Map</h2><p class="muted">Tap a zone, or a rack section, to see what's stored there. Each rack run has two sides, numbered 1 to 6 north to south, and five 12 ft sections, A to E from the east end.</p>
+  return `<h2>Map</h2><p class="muted">Tap a zone, or a rack section, to see what's stored there. Each side of a rack run has five 12 ft sections with their own letters, starting at the east end.</p>
   <div class="mapwrap">${mapSvg("")}<div class="zlist">${zs.map(([k,v])=>`<button class="row zrow" data-spot="${k}"><div><div class="nm"><span class="sw" style="background:${v[1]}"></span>${k} · ${esc(v[0])}</div></div><span class="tag">${countIn(k)}</span></button>`).join("")}</div></div>
   <p class="small muted">Positions are approximate, scaled from the team's layout drawing.</p>`;
 }
 function vGuide(){
   return `<h2>How the warehouse works</h2><p class="muted">The short version of the zoning plan. <a href="${PLAN_URL}" target="_blank" rel="noopener">Open the full plan</a>.</p>
-  <h3>Finding something</h3><ol><li>Search here, or scan the item's tag.</li><li>Read the address label, big to small.</li><li>Walk to the zone, then the side, section, shelf and bin.</li></ol>
-  <h3>Reading an address</h3><div style="margin:8px 0 12px">${label("RNT-3-C-2-L",true)}</div>
-  <p>Read it as “Rentals, side 3, section C, shelf 2, left bin.” Numbers and letters take turns, so the parts never get mixed up.</p>
-  <dl><dt>Zone</dt><dd>3 letters, with its own tape colour.</dd><dt>Side</dt><dd>The side of a rack run you pick from, 1 to 6, numbered north to south. The top run is sides 1 and 2, the middle run 3 and 4, the bottom run 5 and 6.</dd><dt>Section</dt><dd>Each 12 ft section between uprights, A to E. A is always the east end, nearest the dock doors. The letter is posted on every upright.</dd><dt>Shelf</dt><dd>1 is the floor, 2 is the first beam, 3 is the top beam.</dd><dt>Bin</dt><dd>L, M or R: the left, middle or right Ropak as you face it. Each section holds three per shelf.</dd></dl>
-  <p class="small">Wall runs have one side, so their side is always 1, and their sections start at the north end. Example: ARC-1-C-2-L.</p>
+  <h3>Finding something</h3><ol><li>Search here, or scan the item's tag.</li><li>Read the address label, big to small.</li><li>Walk to the zone, then the section letter, shelf and bin.</li></ol>
+  <h3>Reading an address</h3><div style="margin:8px 0 12px">${label("RNT-C-2-L",true)}</div>
+  <p>Read it as “Rentals, section C, shelf 2, left bin.” Letters and numbers take turns, so the parts never get mixed up.</p>
+  <dl><dt>Zone</dt><dd>3 letters, with its own tape colour.</dd><dt>Section</dt><dd>Each 12 ft section between uprights has its own letter within the zone, posted big on every upright. Letters start at the east end, nearest the dock doors. In Rentals, the middle run's north side is A to E and its south side is F to K; the bottom run is L to Q and R to V. I and O are skipped so they don't look like 1 and 0.</dd><dt>Shelf</dt><dd>1 is the floor, 2 is the first beam, 3 is the top beam.</dd><dt>Bin</dt><dd>L, M or R: the left, middle or right Ropak as you face it. Each section holds three per shelf.</dd></dl>
+  <p class="small">Wall runs letter their sections from the north end. Example: ARC-C-2-L.</p>
   <p class="small">Floor spots are shorter: build bays are BLD-1, BLD-2, staging lanes are OUT-1, OUT-2, the east wall pallets are RCV-1 to RCV-6, and the giveaway pallets are GVY-1 to GVY-3.</p>
   <h3>Zones</h3>${Object.entries(ZONES).map(([k,v])=>`<div class="log"><span class="sw" style="background:${v[1]}"></span><b>${k}</b> · ${esc(v[0])}<div class="small muted">${esc(ZDESC[k]||"")}</div></div>`).join("")}
   <h3>Habits that keep it accurate</h3><ul><li>Nothing gets put away without an address, and it's recorded here when it is.</li><li>Rentals get checked out to a job at load-out and checked in at the returns bay.</li><li>Every giveaway pull is logged here. Ambassadors don't pull on their own; a staff member pulls and logs it.</li><li>Count the giveaway cage every Friday and fix any counts that drifted.</li><li>Once a month, walk one zone and check the shelves against this app.</li><li>One person owns the inventory and fixes anything that drifts.</li></ul>
@@ -393,12 +394,12 @@ async function packOut(){
 /* ---------- labels ---------- */
 function range(s){ s=up(s); const m=s.match(/^([A-Z0-9]+)\s*-\s*([A-Z0-9]+)$/); if(!m) return s?s.split(/[\s,]+/):[];
   const [a,b]=[m[1],m[2]]; if(/^\d+$/.test(a)){ const w=a.length,out=[]; for(let i=+a;i<=+b&&out.length<200;i++) out.push(String(i).padStart(w,"0")); return out; }
-  const out=[]; for(let c=a.charCodeAt(0);c<=b.charCodeAt(0)&&out.length<26;c++) out.push(String.fromCharCode(c)); return out; }
+  const out=[]; for(let c=a.charCodeAt(0);c<=b.charCodeAt(0)&&out.length<26;c++){ const ch=String.fromCharCode(c); if(ch!=="I"&&ch!=="O") out.push(ch); } return out; }
 function labelCodes(){
   const x=($("#lx")?.value||"").split(/\n/).map(up).filter(Boolean); if(x.length) return x.slice(0,600);
   const z=$("#lz").value, P=up($("#lp").value).split(/[\s,]+/).filter(Boolean), out=[];
-  for(const f of range($("#lf").value)) for(const b of range($("#lb").value)) for(const l of range($("#ll").value)){
-    if(!P.length) out.push([z,f,b,l].join("-")); else for(const p of P) out.push([z,f,b,l,p].join("-")); }
+  for(const b of range($("#lb").value)) for(const l of range($("#ll").value)){
+    if(!P.length) out.push([z,b,l].join("-")); else for(const p of P) out.push([z,b,l,p].join("-")); }
   return out.slice(0,600);
 }
 function qrSvg(text){ if(!window.qrcode) return ""; const qr=qrcode(0,"M"); qr.addData(text); qr.make(); return qr.createSvgTag({cellSize:4,margin:0,scalable:true}); }
@@ -465,11 +466,11 @@ function openSpot(code){
 function fld(id,lab,val,type,extra){ return `<div><label for="${id}">${lab}</label><input id="${id}" ${type?`type="${type}"`:""} value="${esc(val??"")}" ${extra||""}></div>`; }
 function nextTag(kind){ const P=TAGP[kind]||"M", re=new RegExp("^"+P+"-(\\d+)$"); let m=0; for(const i of items.values()){ const x=String(i.tag||"").match(re); if(x) m=Math.max(m,+x[1]); } return P+"-"+String(m+1).padStart(4,"0"); }
 const rng=(a,b,w)=>{ const o=[]; for(let i=a;i<=b;i++) o.push(w?String(i).padStart(w,"0"):String(i)); return o; };
-const SPOT=[["sz","Zone",Object.keys(ZONES)],["sf","Side",rng(1,6)],["sb","Section",["A","B","C","D","E","F","G","H"]],["sl","Shelf",rng(1,3)],["sp","Bin",["L","M","R"]]];
+const SPOT=[["sz","Zone",Object.keys(ZONES)],["sb","Section",LET.split("")],["sl","Shelf",rng(1,3)],["sp","Bin",["L","M","R"]]];
 function spotPicker(loc){
   const p=up(loc).split("-");
   return `<fieldset class="spot"><legend>Where it's stored</legend><div class="spotsel">${SPOT.map(([id,lab,opts],i)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-spotpart="1"><option value="">${i?"–":"Pick"}</option>${opts.map(o=>`<option ${p[i]===o?"selected":""} value="${o}">${i===0?o+" · "+ZONES[o][0]:o}</option>`).join("")}</select></div>`).join("")}</div>
-  <div class="inline" style="margin-top:6px">${fld("fl","Spot address",loc,"",'placeholder="RNT-3-C-2-L" autocapitalize="characters"')}<button type="button" data-scanto="fl">Scan spot</button></div>
+  <div class="inline" style="margin-top:6px">${fld("fl","Spot address",loc,"",'placeholder="RNT-C-2-L" autocapitalize="characters"')}<button type="button" data-scanto="fl">Scan spot</button></div>
   <div id="spv" class="small" style="margin-top:8px">${loc?label(loc):'<span class="muted">Pick the rack above, or scan the spot label. Floor spots can be typed, like BLD-1.</span>'}</div></fieldset>`;
 }
 function syncSpot(){ const v=SPOT.map(([id])=>$("#"+id).value); let parts=[]; for(const x of v){ if(!x) break; parts.push(x); } $("#fl").value=parts.join("-"); $("#spv").innerHTML=parts.length?label(parts.join("-")):""; }
@@ -513,7 +514,7 @@ function printLabel(it){
 }
 function actForm(id,act){
   const it=items.get(id), box=$("#actform"); const sc=t=>`<button type="button" data-scanto="${t}">Scan</button>`;
-  const f={move:`<div class="inline">${fld("a1","Move to spot","","",'autocapitalize="characters" placeholder="RNT-3-C-2-L"')}${sc("a1")}</div>`,
+  const f={move:`<div class="inline">${fld("a1","Move to spot","","",'autocapitalize="characters" placeholder="RNT-C-2-L"')}${sc("a1")}</div>`,
     checkout:fld("a1","Job number or event","",""),
     checkin:`<div class="inline">${fld("a1","Put back at",it.home||it.loc,"",'autocapitalize="characters"')}${sc("a1")}</div>`,
     repair:fld("a1","What's wrong","",""),
@@ -584,7 +585,7 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Enter"&&e.target.id==="q"){ const r=resolve(e.target.value); if(r&&(r.item||r.spot)){ e.preventDefault(); e.target.value=""; q=""; $("#res").innerHTML=resList(search("")); go(r.item?(r.item.tag||"item-"+r.item.id):r.spot); } }
 });
 document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
-document.addEventListener("input", e=>{ if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zfblpx]$/.test(e.target.id)) previewLabels(); });
+document.addEventListener("input", e=>{ if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
