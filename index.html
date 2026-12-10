@@ -277,7 +277,7 @@ function vSetup(){
   <h3>Print spot labels</h3><p class="small muted">Each label has the address in large type and a QR code. Scanning it with any phone camera opens this app straight to that spot.</p>
   <div class="grid2"><div><label for="lz">Zone</label><select id="lz">${Object.entries(ZONES).map(([k,v])=>`<option value="${k}" ${k==="RNT"?"selected":""}>${k} · ${v[0]}</option>`).join("")}</select></div>
   <div><label for="lf">Sides</label><input id="lf" value="3-4"></div><div><label for="lb">Sections</label><input id="lb" value="A-E"></div>
-  <div><label for="ll">Shelves</label><input id="ll" value="1-3"></div><div><label for="lp">Bins</label><input id="lp" value="L R"></div>
+  <div><label for="ll">Shelves</label><input id="ll" value="1-3"></div><div><label for="lp">Bins</label><input id="lp" value="L M R"></div>
   <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-1&#10;OUT-1&#10;RCV-1"></textarea></div></div>
   <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
@@ -317,7 +317,7 @@ function vGuide(){
   <h3>Finding something</h3><ol><li>Search here, or scan the item's tag.</li><li>Read the address label, big to small.</li><li>Walk to the zone, then the side, section, shelf and bin.</li></ol>
   <h3>Reading an address</h3><div style="margin:8px 0 12px">${label("RNT-3-C-2-L",true)}</div>
   <p>Read it as “Rentals, side 3, section C, shelf 2, left bin.” Numbers and letters take turns, so the parts never get mixed up.</p>
-  <dl><dt>Zone</dt><dd>3 letters, with its own tape colour.</dd><dt>Side</dt><dd>The side of a rack run you pick from, 1 to 6, numbered north to south. The top run is sides 1 and 2, the middle run 3 and 4, the bottom run 5 and 6.</dd><dt>Section</dt><dd>Each 12 ft section between uprights, A to E. A is always the east end, nearest the dock doors. The letter is posted on every upright.</dd><dt>Shelf</dt><dd>1 is the floor, 2 is the first beam, 3 is the top beam.</dd><dt>Bin</dt><dd>L or R: the left or right Ropak as you face it. Each section holds two.</dd></dl>
+  <dl><dt>Zone</dt><dd>3 letters, with its own tape colour.</dd><dt>Side</dt><dd>The side of a rack run you pick from, 1 to 6, numbered north to south. The top run is sides 1 and 2, the middle run 3 and 4, the bottom run 5 and 6.</dd><dt>Section</dt><dd>Each 12 ft section between uprights, A to E. A is always the east end, nearest the dock doors. The letter is posted on every upright.</dd><dt>Shelf</dt><dd>1 is the floor, 2 is the first beam, 3 is the top beam.</dd><dt>Bin</dt><dd>L, M or R: the left, middle or right Ropak as you face it. Each section holds three per shelf.</dd></dl>
   <p class="small">Wall runs have one side, so their side is always 1, and their sections start at the north end. Example: ARC-1-C-2-L.</p>
   <p class="small">Floor spots are shorter: build bays are BLD-1, BLD-2, staging lanes are OUT-1, OUT-2, the east wall pallets are RCV-1 to RCV-6, and the giveaway pallets are GVY-1 to GVY-3.</p>
   <h3>Zones</h3>${Object.entries(ZONES).map(([k,v])=>`<div class="log"><span class="sw" style="background:${v[1]}"></span><b>${k}</b> · ${esc(v[0])}<div class="small muted">${esc(ZDESC[k]||"")}</div></div>`).join("")}
@@ -465,7 +465,7 @@ function openSpot(code){
 function fld(id,lab,val,type,extra){ return `<div><label for="${id}">${lab}</label><input id="${id}" ${type?`type="${type}"`:""} value="${esc(val??"")}" ${extra||""}></div>`; }
 function nextTag(kind){ const P=TAGP[kind]||"M", re=new RegExp("^"+P+"-(\\d+)$"); let m=0; for(const i of items.values()){ const x=String(i.tag||"").match(re); if(x) m=Math.max(m,+x[1]); } return P+"-"+String(m+1).padStart(4,"0"); }
 const rng=(a,b,w)=>{ const o=[]; for(let i=a;i<=b;i++) o.push(w?String(i).padStart(w,"0"):String(i)); return o; };
-const SPOT=[["sz","Zone",Object.keys(ZONES)],["sf","Side",rng(1,6)],["sb","Section",["A","B","C","D","E","F","G","H"]],["sl","Shelf",rng(1,3)],["sp","Bin",["L","R"]]];
+const SPOT=[["sz","Zone",Object.keys(ZONES)],["sf","Side",rng(1,6)],["sb","Section",["A","B","C","D","E","F","G","H"]],["sl","Shelf",rng(1,3)],["sp","Bin",["L","M","R"]]];
 function spotPicker(loc){
   const p=up(loc).split("-");
   return `<fieldset class="spot"><legend>Where it's stored</legend><div class="spotsel">${SPOT.map(([id,lab,opts],i)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-spotpart="1"><option value="">${i?"–":"Pick"}</option>${opts.map(o=>`<option ${p[i]===o?"selected":""} value="${o}">${i===0?o+" · "+ZONES[o][0]:o}</option>`).join("")}</select></div>`).join("")}</div>
