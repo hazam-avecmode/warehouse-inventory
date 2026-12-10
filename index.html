@@ -53,7 +53,7 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .big small{font:500 11px Barlow,sans-serif;opacity:.7;padding:4px 0 6px}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
 .tag.out{background:var(--acc);color:#fff;border-color:var(--acc)}.tag.low,.tag.rep{background:var(--bad);color:#fff;border-color:var(--bad)}.tag.in{color:var(--ok)}
-.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.qp{margin:4px 0 10px}.qp .rstep{gap:6px;margin-top:4px}.qp input{width:80px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px}.qp [data-qp="all"]{font-size:14px;min-width:0;padding:0 12px}.rstep button{min-width:48px;min-height:44px;font-size:20px}.rstep .qty{min-width:28px;text-align:center}
+.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.repnote{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;margin:-4px 0 12px;border-left:4px solid var(--bad);background:var(--card);border-radius:0 10px 10px 0}.repnote button{min-height:40px;padding:0 14px}.qp{margin:4px 0 10px}.qp .rstep{gap:6px;margin-top:4px}.qp input{width:80px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px}.qp [data-qp="all"]{font-size:14px;min-width:0;padding:0 12px}.rstep button{min-width:48px;min-height:44px;font-size:20px}.rstep .qty{min-width:28px;text-align:center}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 16px}
 .stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.stat b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}.stat span{font-size:14px;color:var(--mut)}
 .muted{color:var(--mut)}.small{font-size:14px}.empty{padding:28px 16px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:12px}
@@ -177,7 +177,7 @@ function rowHtml(it){
 }
 
 /* ---------- search ---------- */
-function hay(it){ return [it.name,matSpec(it),it.tag,it.loc,it.home,it.keywords,it.client,it.campaign,it.job,KINDS[it.kind],it.notes].join(" ").toLowerCase(); }
+function hay(it){ return [(it.repairs||[]).map(r=>r.note).join(" "),it.name,matSpec(it),it.tag,it.loc,it.home,it.keywords,it.client,it.campaign,it.job,KINDS[it.kind],it.notes].join(" ").toLowerCase(); }
 function search(text){
   const all=[...items.values()].filter(it=>!kindF||it.kind===kindF);
   const t=text.trim().toLowerCase(); if(!t) return all.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,40);
@@ -351,7 +351,7 @@ function vLog(){
 }
 function logText(l){
   const n=`<b>${esc(l.name)}</b>`;
-  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
+  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair${l.note?" ("+esc(l.note)+")":""}`,fixed:`Fixed ${esc(l.n)}× ${n}${l.note?" ("+esc(l.note)+")":""}`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
 }
 function vSetup(){
   return `<h2>Setup</h2>
@@ -555,7 +555,8 @@ function openItem(id){
   openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
   <div class="where"><div>${label(it.loc,true)}${it.loc&&ZONES[up(it.loc).split("-")[0]]?`<p class="small muted">${esc(ZONES[up(it.loc).split("-")[0]][0])}</p>`:""}</div>${it.loc?mapSvg(it.loc,true):""}</div>
   ${it.kind==="giveaway"?stepper(it,true):((it.kind==="material"||it.kind==="part")&&it.qty!=null)?`<p><span class="qty">${esc(it.qty??0)}</span> ${esc(it.unit||"on hand")}</p>`:""}
-  ${it.kind==="rental"?`<div class="repbox"><div><b>Need repair</b><span class="small muted">${it.qty>1?`of ${esc(it.qty)} total`:"tap + if it's damaged"}</span></div><div class="rstep"><button type="button" data-rep="-1" data-rid="${esc(id)}" aria-label="One less">−</button><span class="qty${num(it.broken)>0?" bad":""}">${num(it.broken)}</span><button type="button" data-rep="1" data-rid="${esc(id)}" aria-label="One more">+</button></div></div>`:""}
+  ${it.kind==="rental"?`<div class="repbox"><div><b>Need repair</b><span class="small muted">${it.qty>1?`of ${esc(it.qty)} total`:"tap + if it's damaged"}</span></div><div class="rstep"><button type="button" data-rep="-1" data-rid="${esc(id)}" aria-label="One fixed">−</button><span class="qty${num(it.broken)>0?" bad":""}">${num(it.broken)}</span><button type="button" data-repadd="${esc(id)}" aria-label="One more needs repair">+</button></div></div>
+  <div id="repform"></div>${(it.repairs||[]).map((r,i)=>`<div class="repnote"><div><b>${r.n>1?esc(r.n)+"× ":""}${esc(r.note||"No description")}</b><div class="small muted">${esc(ago(r.t))} · ${esc(who(r.by))}</div></div><button type="button" data-fixed="${i}" data-rid="${esc(id)}">Fixed</button></div>`).join("")}`:""}
   <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
   <dl>${dlx.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
   ${hist.length?`<h3>History</h3>${hist.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("")}`:""}
@@ -664,7 +665,14 @@ function confirmOver(it,n){ toast(`Only ${num(it.qty)} on hand. Fix the count fi
 
 /* ---------- events ---------- */
 document.addEventListener("click", async e=>{
+  const ra=e.target.closest("[data-repadd]"); if(ra){ const it=items.get(ra.dataset.repadd), left=rTot(it)-num(it.broken); if(left<1) return toast("That's all of them");
+    $("#repform").innerHTML=`<form id="rf" class="note"><div><label for="r1">What's wrong?</label><textarea id="r1" rows="2" placeholder="e.g. cracked leg, loose seat"></textarea></div>${left>1?qtyPick("How many have this problem",left,1).replace(/id="a4"/,'id="a4"'):""}<div class="acts"><button class="p" type="submit">Mark as needing repair</button><button type="button" class="g" data-rcancel="1">Cancel</button></div></form>`;
+    $("#r1").focus(); $("#rf").onsubmit=async ev=>{ ev.preventDefault(); const c={...items.get(it.id)}, n=Math.max(1,Math.min(rTot(c)-num(c.broken),Math.floor(num($("#a4")?.value||1)))), note=$("#r1").value.trim();
+      c.broken=num(c.broken)+n; c.repairs=[...(c.repairs||[]),{n,note,t:Date.now(),by:me}]; if(await saveItem(c,"broken",{n:c.broken,note})) openItem(c.id); }; return; }
+  if(e.target.closest("[data-rcancel]")){ $("#repform").innerHTML=""; return; }
+  const fx=e.target.closest("[data-fixed]"); if(fx){ const c={...items.get(fx.dataset.rid)}, rs=[...(c.repairs||[])], r=rs.splice(+fx.dataset.fixed,1)[0]; if(!r) return; c.repairs=rs; c.broken=Math.max(0,num(c.broken)-num(r.n||1)); fx.disabled=true; if(await saveItem(c,"fixed",{n:r.n||1,note:r.note})) openItem(c.id); return; }
   const rb=e.target.closest("[data-rep]"); if(rb){ const it={...items.get(rb.dataset.rid)}; const max=num(it.qty)>0?num(it.qty):1, b=Math.min(max,Math.max(0,num(it.broken)+ +rb.dataset.rep)); if(b===num(it.broken)) return toast(b?"That's all of them":"None need repair");
+    if(+rb.dataset.rep<0&&(it.repairs||[]).length){ const rs=it.repairs.map(r=>({...r})); rs[0].n=num(rs[0].n||1)-1; if(rs[0].n<1) rs.shift(); it.repairs=rs; }
     it.broken=b; rb.disabled=true; if(await saveItem(it,"broken",{n:b})) openItem(it.id); return; }
   const qp=e.target.closest("[data-qp]"); if(qp){ const i=$("#a4"), mx=num(i.max)||1; i.value=qp.dataset.qp==="all"?mx:Math.min(mx,Math.max(1,num(i.value)+ +qp.dataset.qp)); return; }
   const q=e.target.closest("[data-q]"); if(q){ return bumpQty(q.closest("[data-sid]").dataset.sid, +q.dataset.q); }
