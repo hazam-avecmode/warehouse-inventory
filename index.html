@@ -908,7 +908,7 @@ function openItem(id){
   <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
   <dl>${dlx.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
   ${hist.length?`<h3>History</h3>${hist.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("")}`:""}
-  <div class="acts" data-item="${esc(id)}">${/^https:\/\//i.test(it.link||"")?`<a class="btn p" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a>`:""}<button data-act="printlabel">Print barcode label</button><button data-act="labelimg">Label image (for phone printing)</button><button data-act="edit">Edit</button><button class="g" data-act="del">Delete</button></div>`);
+  <div class="acts" data-item="${esc(id)}">${/^https:\/\//i.test(it.link||"")?`<a class="btn p" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a>`:""}<button data-act="printlabel">Print QR label</button><button data-act="labelimg">Label image (for phone printing)</button><button data-act="edit">Edit</button><button class="g" data-act="del">Delete</button></div>`);
   if(it.photo) showPhoto(it);
 }
 function openSpot(code){
@@ -943,7 +943,7 @@ function editForm(it){
       (mf==="sheet"?fld("fsz","Sheet size",it.size,"",'list="dlsz" placeholder="4\' x 8\'"')+dl("dlsz",MSIZE):fld("flen","Length",it.length,"",'list="dllen" placeholder="8\'"')+dl("dllen",MLEN)); })()}</div>`
   :fld("fn","Item name",it.name,"",'required placeholder="What people call it"')}
   ${spotPicker(it.loc||(k==="giveaway"?"GVY-1":""),k)}
-  <div class="grid2">${fld("ft","Item tag (printed on the barcode)",it.tag||nextTag(k),"",'autocapitalize="characters"')}${k==="build"?fld("fj","Job number",it.job):""}
+  <div class="grid2">${fld("ft","Item tag (printed on the label)",it.tag||nextTag(k),"",'autocapitalize="characters"')}${k==="build"?fld("fj","Job number",it.job):""}
   
   ${k==="giveaway"||k==="material"||k==="part"||k==="misc"?fld("fq",k==="giveaway"?"Quantity on hand":"Quantity",it.qty,"number",'inputmode="numeric"')+(k!=="giveaway"?fld("fu","Unit",it.unit,"",'placeholder="sheets, boxes, ft"'):`<div><label for="fu">Counted in</label><select id="fu">${GUNITS.map(u=>`<option ${u===gUnit(it)?"selected":""}>${u}</option>`).join("")}</select></div>`+fld("fpc","Items per bundle (optional)",it.perCase,"number"))+fld("fm","Flag when at or below",it.min,"number",'inputmode="decimal"'):""}</div>
   ${k==="build"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||"", fn=[...new Set([...[...fests.values()].map(f=>f.name),...[...items.values()].flatMap(i=>i.festivals||[])])].filter(Boolean).sort(), mine=it.festivals||[];
@@ -954,7 +954,7 @@ function editForm(it){
   ${fld("flk","Order link (optional)",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://… where to buy more"')}
   ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
   <label for="fo">Notes</label><textarea id="fo" rows="2">${esc(it.notes||"")}</textarea>
-  ${it.id?"":`<label class="chk"><input type="checkbox" id="fpl" checked> Print a barcode label after saving</label>`}
+  ${it.id?"":`<label class="chk"><input type="checkbox" id="fpl" checked> Print a QR label after saving</label>`}
   <div class="acts"><button class="p" type="submit">Save item</button></div></form>`);
   $("#fbc")?.addEventListener("change",()=>{ const o=$("#fbc").value==="__other"; $("#fbco").hidden=!o; if(o) $("#fbco").focus(); });
   $("#fc")?.addEventListener("change",()=>{ const o=$("#fc").value==="__other"; $("#fco").hidden=!o; if(o) $("#fco").focus(); });
@@ -976,17 +976,17 @@ function barcodeSvg(text){ if(!window.JsBarcode) return ""; try{ const n=documen
 async function labelPng(it){
   const sq=lfmt()==="sq2", tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], col=z?z[1]:"#14212e", W=600, H=sq?600:400;
   const fit=(svg,x,y,w,h)=>svg.replace(/<svg\b([^>]*)>/,(m,a)=>`<svg${a.replace(/\s(width|height|x|y|preserveAspectRatio)="[^"]*"/g,"")} x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none">`);
-  const qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id)), bc=barcodeSvg(tag);
-  const nm=String(it.name||""), l1=nm.slice(0,24), l2=nm.length>24?nm.slice(24,46)+(nm.length>46?"…":""):"";
+  const qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
+  const nm=String(it.name||""), N=sq?28:17, cut=nm.length>N?(nm.lastIndexOf(" ",N)>4?nm.lastIndexOf(" ",N):N):nm.length, l1=nm.slice(0,cut), rest=nm.slice(cut).trim(), l2=rest.length>N?rest.slice(0,N-1)+"…":rest;
   const svg=sq?`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><g transform="translate(15 15) scale(.95)"><rect width="${W}" height="30" fill="${col}"/>
   <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="30" y="70" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
-  <text x="30" y="110" font-size="32" font-weight="700">${esc(l1)}</text>${l2?`<text x="30" y="146" font-size="32" font-weight="700">${esc(l2)}</text>`:""}
-  <text x="320" y="260" font-size="52" font-weight="700"${tag.length>9?` textLength="250" lengthAdjust="spacingAndGlyphs"`:""}>${esc(tag)}</text><text x="320" y="306" font-size="22">Home: ${esc(it.loc||"not set")}</text></g>
-  ${qr?fit(qr,30,165,270,270):""}${bc?fit(bc,30,460,540,115):""}</g></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect width="36" height="${H}" fill="${col}"/>
+  <text x="300" y="112" font-size="36" font-weight="700" text-anchor="middle">${esc(l1)}</text>${l2?`<text x="300" y="152" font-size="36" font-weight="700" text-anchor="middle">${esc(l2)}</text>`:""}
+  <text x="300" y="548" font-size="50" font-weight="700" text-anchor="middle"${tag.length>14?` textLength="540" lengthAdjust="spacingAndGlyphs"`:""}>${esc(tag)}</text><text x="300" y="584" font-size="22" text-anchor="middle">Home: ${esc(it.loc||"not set")}</text></g>
+  ${qr?fit(qr,160,172,280,280):""}</g></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect width="36" height="${H}" fill="${col}"/>
   <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="56" y="44" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
   <text x="56" y="86" font-size="32" font-weight="700">${esc(l1)}</text>${l2?`<text x="56" y="122" font-size="32" font-weight="700">${esc(l2)}</text>`:""}
-  <text x="56" y="196" font-size="62" font-weight="700">${esc(tag)}</text><text x="56" y="384" font-size="22">Home spot: ${esc(it.loc||"not set")}</text></g>
-  ${qr?fit(qr,420,20,160,160):""}${bc?fit(bc,56,222,524,120):""}</svg>`;
+  <text x="56" y="250" font-size="62" font-weight="700"${tag.length>9?` textLength="290" lengthAdjust="spacingAndGlyphs"`:""}>${esc(tag)}</text><text x="56" y="300" font-size="22">Home spot: ${esc(it.loc||"not set")}</text></g>
+  ${qr?fit(qr,360,90,220,220):""}</svg>`;
   const img=new Image(); img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); await img.decode();
   const c=document.createElement("canvas"); c.width=W; c.height=H; c.getContext("2d").drawImage(img,0,0);
   return await new Promise(r=>c.toBlob(r,"image/png"));
@@ -998,30 +998,28 @@ async function saveLabelImage(it){
   }catch(e){ toast("Couldn't make the label image"); }
 }
 function printLabel(it){
-  const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], bc=barcodeSvg(tag), qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
+  const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
   if(lfmt()==="sq2"){ const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
 @page{size:2in 2in;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
 .pg{width:2in;height:2in;display:flex;align-items:center;justify-content:center;overflow:hidden}.l{flex:none;transform:scale(.95);width:2in;height:2in;padding:.06in .1in;border-top:.1in solid ${z?z[1]:"#14212e"};display:flex;flex-direction:column;overflow:hidden}
-.b{font-size:6pt;letter-spacing:.06em;color:#555;text-transform:uppercase;white-space:nowrap;overflow:hidden}.n{font-size:9pt;font-weight:bold;line-height:1.1;max-height:2.2em;overflow:hidden;margin:1px 0 2px}
-.m{display:flex;gap:.08in;align-items:center}.q svg{width:.92in;height:.92in;display:block}.t{font:bold 15pt/1.05 "Arial Narrow",Arial,sans-serif;word-break:break-all}.s{font-size:6.5pt;color:#222;margin-top:3px}
-.bc{margin-top:auto}.bc svg{width:100%;height:.3in;display:block}
+.b{font-size:6pt;letter-spacing:.06em;color:#555;text-transform:uppercase;white-space:nowrap;overflow:hidden}.n{font-size:10.5pt;font-weight:bold;line-height:1.1;max-height:2.2em;overflow:hidden;text-align:center;margin:1px 0 0}
+.m{display:flex;flex-direction:column;align-items:center;text-align:center;flex:1;justify-content:center}.q svg{width:.98in;height:.98in;display:block}.t{font:bold 13pt/1.05 "Arial Narrow",Arial,sans-serif;word-break:break-all;margin-top:2px}.s{font-size:6pt;color:#222}
 .tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body>
 <div class="tip">Print at 100% scale with the 2 × 2 in paper size.</div>
 <div class="pg"><div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="n">${esc(it.name)}</div>
-<div class="m"><div class="q">${qr}</div><div><div class="t">${esc(tag)}</div><div class="s">Home: <b>${esc(it.loc||"not set")}</b></div></div></div>
-<div class="bc">${bc.replace(/<svg\b/,'<svg preserveAspectRatio="none"')}</div></div></div>
+<div class="m"><div class="q">${qr}</div><div class="t">${esc(tag)}</div><div class="s">Home: <b>${esc(it.loc||"not set")}</b></div></div></div></div>
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
     const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close(); return; }
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
 ${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in 2in;margin:0}"}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
-.l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1fr .8in;grid-template-rows:auto auto 1fr auto;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
+.l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1fr 1.3in;grid-template-rows:auto auto 1fr auto;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
 .b{font-size:7pt;letter-spacing:.06em;color:#555;text-transform:uppercase}.n{font-size:11pt;font-weight:bold;line-height:1.1;max-height:2.3em;overflow:hidden}
-.t{font:bold 20pt/1 "Arial Narrow",Arial,sans-serif;grid-column:1}.q{grid-column:2;grid-row:1/4;align-self:start}.q svg{width:.8in;height:.8in}
-.bc{grid-column:1/3}.bc svg{width:100%;height:.45in}.s{grid-column:1/3;font-size:8pt;color:#222}
+.t{font:bold 22pt/1 "Arial Narrow",Arial,sans-serif;grid-column:1;word-break:break-all}.q{grid-column:2;grid-row:1/5;align-self:center}.q svg{width:1.3in;height:1.3in;display:block}
+.s{grid-column:1;font-size:8pt;color:#222}
 .tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body>
 <div class="tip">${lfmt()==="vc500"?"Brother VC-500W: choose the 50 mm tape and print at 100% scale.":"Print at 100% scale on a 3 × 2 inch label, or on plain paper and cut it out."}</div>
 <div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="q">${qr}</div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t">${esc(tag)}</div>
-<div class="bc">${bc}</div><div class="s">Home spot: <b>${esc(it.loc||"not set")}</b>${z?" · "+esc(z[0]):""}</div></div>
+<div class="s">Home spot: <b>${esc(it.loc||"not set")}</b>${z?" · "+esc(z[0]):""}</div></div>
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
   const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close();
 }
