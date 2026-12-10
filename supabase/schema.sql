@@ -18,3 +18,10 @@ create policy "team can do everything" on public.packs for all to authenticated 
 
 -- Live updates, so every phone sees changes right away.
 alter publication supabase_realtime add table public.items, public.log, public.packs;
+
+-- Photos (top-down Ropak photos, item photos). Private bucket; only signed-in team members can see or add.
+insert into storage.buckets (id, name, public) values ('photos', 'photos', false) on conflict (id) do nothing;
+create policy "team photos read"   on storage.objects for select to authenticated using (bucket_id = 'photos');
+create policy "team photos add"    on storage.objects for insert to authenticated with check (bucket_id = 'photos');
+create policy "team photos change" on storage.objects for update to authenticated using (bucket_id = 'photos');
+create policy "team photos remove" on storage.objects for delete to authenticated using (bucket_id = 'photos');
