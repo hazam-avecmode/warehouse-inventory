@@ -132,7 +132,7 @@ const MSIZE = ["4' x 8'","4' x 10'","5' x 5'","5' x 10'","2' x 4'","Partial shee
 function matSpec(it){ if(it.kind!=="material"||!it.mform) return ""; return [MFORMS[it.mform], it.thick, it.mform==="sheet"?it.size:it.length].filter(Boolean).join(" · "); }
 const CLIENTS = ["Tito's","Verdadero","Aguasol"];
 const GUNITS = ["units","bundles","cases","boxes","kits","packs","bags","pallets"];
-const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : "");
+const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : it.mform==="sheet" ? "sheets" : it.mform==="lumber"||it.mform==="metal" ? "pcs" : "on hand");
 const FORM_KINDS = ["rental","material","giveaway","build"];
 const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F"};
 const TABS = [["map","Map"],["materials","Materials"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
@@ -283,9 +283,9 @@ function resList(list){
 function vMat(){
   const m=[...items.values()].filter(i=>i.kind==="material"||i.kind==="part"), low=m.filter(isLow), z={};
   m.forEach(i=>{ const k=i.kind==="part"?"Small parts":MFORMS[i.mform]||"Other"; (z[k] ||= []).push(i); });
-  return `<h2>Materials</h2><p class="muted">Raw materials and small parts, grouped by type.</p>
+  return `<h2>Materials</h2><p class="muted">Raw materials and small parts, grouped by type. Tap − as you use them so the counts stay right.</p>
   ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc(i.name)).join(", ")}</div>`:""}
-  ${["Sheet goods","Lumber","Metal stock","Other","Small parts"].filter(k=>z[k]).map(k=>`<h3>${esc(k)}</h3>${z[k].sort((a,b)=>a.name.localeCompare(b.name)).map(rowHtml).join("")}`).join("") || `<div class="empty">No materials yet. Tap Add item and pick Material.</div>`}`;
+  ${["Sheet goods","Lumber","Metal stock","Other","Small parts"].filter(k=>z[k]).map(k=>`<h3>${esc(k)}</h3>${z[k].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}</div>`).join("")}`).join("") || `<div class="empty">No materials yet. Tap Add item and pick Material.</div>`}`;
 }
 function vRentals(){
   const r=[...items.values()].filter(i=>i.kind==="rental"), out=r.filter(i=>rOutN(i)>0), rep=r.filter(i=>i.status==="Repair"||num(i.broken)>0), nb=r.reduce((a,i)=>a+num(i.broken)+(i.status==="Repair"&&!num(i.broken)?1:0),0);
@@ -343,7 +343,7 @@ function bumpQty(id,n){ const it=items.get(id); if(!it) return; const cur=num(it
   document.querySelectorAll(`[data-qin="${CSS.escape(id)}"]`).forEach(e=>e.value=num(it.qty)+pendQ[id]);
   clearTimeout(pendT[id]); pendT[id]=setTimeout(()=>commitQty(id),900); }
 async function commitQty(id){ const d=pendQ[id]||0; delete pendQ[id]; if(!d) return; const it={...items.get(id)}; it.qty=Math.max(0,num(it.qty)+d);
-  if(await saveItem(it,d<0?"pull":"receive",{qty:Math.abs(d)})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
+  if(await saveItem(it,d<0?(it.kind==="giveaway"?"pull":"used"):"receive",{qty:Math.abs(d)})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
 async function setQty(id,v){ const it={...items.get(id)}; if(v===""||num(v)===num(it.qty)) return; clearTimeout(pendT[id]); delete pendQ[id]; it.qty=Math.max(0,num(v));
   if(await saveItem(it,"count",{qty:it.qty})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
 function vLog(){
@@ -351,7 +351,7 @@ function vLog(){
 }
 function logText(l){
   const n=`<b>${esc(l.name)}</b>`;
-  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair${l.note?" ("+esc(l.note)+")":""}`,fixed:`Fixed ${esc(l.n)}× ${n}${l.note?" ("+esc(l.note)+")":""}`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
+  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair${l.note?" ("+esc(l.note)+")":""}`,fixed:`Fixed ${esc(l.n)}× ${n}${l.note?" ("+esc(l.note)+")":""}`,used:`Used ${esc(l.qty)} of ${n}`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
 }
 function vSetup(){
   return `<h2>Setup</h2>
@@ -554,7 +554,7 @@ function openItem(id){
   const dlx=[["Kind",KINDS[it.kind]],["How many",it.kind==="rental"&&it.qty!=null?it.qty:""],["Material",it.kind==="material"&&it.mform?MFORMS[it.mform]:""],["Thickness",it.thick],["Size",it.mform==="sheet"?it.size:""],["Length",it.mform!=="sheet"?it.length:""],["Tag",it.tag],["Home spot",it.kind==="rental"&&it.home!==it.loc?it.home:""],["Job",it.job],["Client",it.client],["Campaign",it.campaign],["Per case",it.perCase],["Reorder at",it.min?it.min+" "+(it.unit||(it.kind==="giveaway"?"cases":"")):""],["Keywords",it.keywords],["Notes",it.notes],["Last change",it.updatedAt?ago(it.updatedAt)+(it.updatedBy?" by "+who(it.updatedBy):""):""]].filter(r=>r[1]);
   openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
   <div class="where"><div>${label(it.loc,true)}${it.loc&&ZONES[up(it.loc).split("-")[0]]?`<p class="small muted">${esc(ZONES[up(it.loc).split("-")[0]][0])}</p>`:""}</div>${it.loc?mapSvg(it.loc,true):""}</div>
-  ${it.kind==="giveaway"?stepper(it,true):((it.kind==="material"||it.kind==="part")&&it.qty!=null)?`<p><span class="qty">${esc(it.qty??0)}</span> ${esc(it.unit||"on hand")}</p>`:""}
+  ${it.kind==="giveaway"?stepper(it,true):(it.kind==="material"||it.kind==="part")?`<p class="small muted" style="margin:10px 0 -6px">Used some? Tap − for each one you take. + when more arrive.</p>${stepper(it,true)}`:""}
   ${it.kind==="rental"?`<div class="repbox"><div><b>Need repair</b><span class="small muted">${it.qty>1?`of ${esc(it.qty)} total`:"tap + if it's damaged"}</span></div><div class="rstep"><button type="button" data-rep="-1" data-rid="${esc(id)}" aria-label="One fixed">−</button><span class="qty${num(it.broken)>0?" bad":""}">${num(it.broken)}</span><button type="button" data-repadd="${esc(id)}" aria-label="One more needs repair">+</button></div></div>
   <div id="repform"></div>${(it.repairs||[]).map((r,i)=>`<div class="repnote"><div><b>${r.n>1?esc(r.n)+"× ":""}${esc(r.note||"No description")}</b><div class="small muted">${esc(ago(r.t))} · ${esc(who(r.by))}</div></div><button type="button" data-fixed="${i}" data-rid="${esc(id)}">Fixed</button></div>`).join("")}`:""}
   <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
