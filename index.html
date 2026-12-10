@@ -267,7 +267,7 @@ function render(){
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
   m.innerHTML = ({limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
-  if(view==="setup") previewLabels();
+  if(view==="setup"){ previewLabels(); if($("#lfmt")) $("#lfmt").value=lfmt(); }
 }
 function vFind(){
   const list=search(q);
@@ -374,6 +374,7 @@ function vSetup(){
   <div><label for="lb">Sections</label><input id="lb" value="A-K"></div>
   <div><label for="ll">Shelves</label><input id="ll" value="1-3"></div><div><label for="lp">Bins</label><input id="lp" value="L M R"></div>
   <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-1&#10;OUT-1&#10;RCV-1"></textarea></div></div>
+  <div><label for="lfmt">Label printer</label><select id="lfmt"><option value="sheet">Regular labels or paper (3 × 2 in, letter sheets)</option><option value="vc500">Brother VC-500W (50 mm tape)</option></select></div>
   <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
   <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;margin:4px 0 8px">Choose a CSV file…<input type="file" id="impf" accept=".csv,text/csv,text/plain" hidden></label>
@@ -520,7 +521,16 @@ function labelCodes(){
 }
 function qrSvg(text){ if(!window.qrcode) return ""; const qr=qrcode(0,"M"); qr.addData(text); qr.make(); return qr.createSvgTag({cellSize:4,margin:0,scalable:true}); }
 function previewLabels(){ const c=labelCodes(); $("#lcount").textContent=c.length+" labels"+(c.length>=600?" (limit 600 per sheet)":""); $("#lprev").innerHTML=c.slice(0,6).map(k=>`<div class="lbl">${qrSvg(APP_URL+"#"+k)}<div>${label(k)}</div></div>`).join(""); }
-function sheetHtml(title, entries){
+const lfmt=()=>localStorage.getItem("lfmt")||"sheet";
+function tapeHtml(title, entries){
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+@page{size:50mm 25mm;margin:0}*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0}
+.l{width:50mm;height:25mm;display:flex;align-items:center;gap:2mm;padding:1.5mm 2mm 1.5mm 0;border-left:4mm solid var(--c);padding-left:2mm;break-after:page;overflow:hidden}
+.l svg{width:21mm;height:21mm;flex:none}.t{font:bold 17pt/1.05 "Arial Narrow",Arial,sans-serif;word-break:break-all}.s{font-size:7pt;color:#333;margin-top:1mm}
+p{font-size:12px;padding:8px}@media print{p{display:none}}</style></head><body><p>Brother VC-500W: choose the 50 mm tape and print at 100% scale. Each label is 50 × 25 mm.</p>`+
+  entries.map(([k,sub])=>{ const z=ZONES[k.split("-")[0]]; return `<div class="l" style="--c:${z?z[1]:"#222"}">${qrSvg(APP_URL+"#"+k)}<div><div class="t">${esc(k)}</div><div class="s">${esc(sub||(z?z[0]:""))}</div></div></div>`; }).join("")+`</body></html>`;
+}
+function sheetHtml(title, entries){ if(lfmt()==="vc500") return tapeHtml(title,entries);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page{size:letter;margin:.4in}body{font-family:Arial,sans-serif;margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:.12in}
 .l{border:1px solid #999;border-left:.22in solid var(--c);height:1.25in;display:flex;align-items:center;gap:.1in;padding:.08in;break-inside:avoid}
@@ -575,7 +585,7 @@ function openItem(id){
   <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
   <dl>${dlx.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
   ${hist.length?`<h3>History</h3>${hist.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("")}`:""}
-  <div class="acts" data-item="${esc(id)}">${/^https:\/\//i.test(it.link||"")?`<a class="btn p" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a>`:""}<button data-act="printlabel">Print barcode label</button><button data-act="edit">Edit</button><button class="g" data-act="del">Delete</button></div>`);
+  <div class="acts" data-item="${esc(id)}">${/^https:\/\//i.test(it.link||"")?`<a class="btn p" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a>`:""}<button data-act="printlabel">Print barcode label</button><button data-act="labelimg">Label image (for phone printing)</button><button data-act="edit">Edit</button><button class="g" data-act="del">Delete</button></div>`);
 }
 function openSpot(code){
   const here=[...items.values()].filter(i=>up(i.loc)===code||up(i.loc).startsWith(code+"-")), z=ZONES[code.split("-")[0]];
@@ -632,16 +642,36 @@ function readForm(base){
   return o;
 }
 function barcodeSvg(text){ if(!window.JsBarcode) return ""; try{ const n=document.createElementNS("http://www.w3.org/2000/svg","svg"); JsBarcode(n,text,{format:"CODE128",displayValue:false,margin:0,height:60,width:2}); return n.outerHTML; }catch(_){ return ""; } }
+async function labelPng(it){
+  const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], col=z?z[1]:"#14212e", W=600, H=400;
+  const fit=(svg,x,y,w,h)=>svg.replace(/<svg\b([^>]*)>/,(m,a)=>`<svg${a.replace(/\s(width|height|x|y|preserveAspectRatio)="[^"]*"/g,"")} x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none">`);
+  const qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id)), bc=barcodeSvg(tag);
+  const nm=String(it.name||""), l1=nm.slice(0,24), l2=nm.length>24?nm.slice(24,46)+(nm.length>46?"…":""):"";
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect width="36" height="${H}" fill="${col}"/>
+  <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="56" y="44" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
+  <text x="56" y="86" font-size="32" font-weight="700">${esc(l1)}</text>${l2?`<text x="56" y="122" font-size="32" font-weight="700">${esc(l2)}</text>`:""}
+  <text x="56" y="196" font-size="62" font-weight="700">${esc(tag)}</text><text x="56" y="384" font-size="22">Home spot: ${esc(it.loc||"not set")}</text></g>
+  ${qr?fit(qr,420,20,160,160):""}${bc?fit(bc,56,222,524,120):""}</svg>`;
+  const img=new Image(); img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); await img.decode();
+  const c=document.createElement("canvas"); c.width=W; c.height=H; c.getContext("2d").drawImage(img,0,0);
+  return await new Promise(r=>c.toBlob(r,"image/png"));
+}
+async function saveLabelImage(it){
+  try{ const b=await labelPng(it), name=`label-${(it.tag||it.id).replace(/[^\w-]/g,"")}.png`, f=new File([b],name,{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})) return await navigator.share({files:[f],title:name}).catch(()=>{});
+    const u=URL.createObjectURL(b), a=document.createElement("a"); a.href=u; a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
+  }catch(e){ toast("Couldn't make the label image"); }
+}
 function printLabel(it){
   const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], bc=barcodeSvg(tag), qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
-@page{size:3in 2in;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
+${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in 2in;margin:0}"}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
 .l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1fr .8in;grid-template-rows:auto auto 1fr auto;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
 .b{font-size:7pt;letter-spacing:.06em;color:#555;text-transform:uppercase}.n{font-size:11pt;font-weight:bold;line-height:1.1;max-height:2.3em;overflow:hidden}
 .t{font:bold 20pt/1 "Arial Narrow",Arial,sans-serif;grid-column:1}.q{grid-column:2;grid-row:1/4;align-self:start}.q svg{width:.8in;height:.8in}
 .bc{grid-column:1/3}.bc svg{width:100%;height:.45in}.s{grid-column:1/3;font-size:8pt;color:#222}
 .tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body>
-<div class="tip">Print at 100% scale on a 3 × 2 inch label, or on plain paper and cut it out.</div>
+<div class="tip">${lfmt()==="vc500"?"Brother VC-500W: choose the 50 mm tape and print at 100% scale.":"Print at 100% scale on a 3 × 2 inch label, or on plain paper and cut it out."}</div>
 <div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="q">${qr}</div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t">${esc(tag)}</div>
 <div class="bc">${bc}</div><div class="s">Home spot: <b>${esc(it.loc||"not set")}</b>${z?" · "+esc(z[0]):""}</div></div>
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
@@ -725,6 +755,7 @@ document.addEventListener("click", async e=>{
   if(["move","checkout","checkin","repair","pull","receive","count"].includes(a)) return actForm(id,a);
   if(a==="edit") return editForm(items.get(id));
   if(a==="printlabel") return printLabel(items.get(id));
+  if(a==="labelimg") return saveLabelImage(items.get(id));
   if(a==="del"){ if(t.dataset.sure) return delItem(items.get(id)); t.dataset.sure=1; t.textContent="Tap again to delete"; return; }
   if(a==="dllabels"){ const c=labelCodes(); if(!c.length) return toast("No labels to make"); return download("spot-labels.html",sheetHtml("Spot labels",c.map(k=>[k]))); }
   if(a==="dltags"){ const r=[...items.values()].filter(i=>i.kind==="rental"&&i.tag).sort((a,b)=>a.tag.localeCompare(b.tag)); if(!r.length) return toast("No rentals with tags yet"); return download("rental-tags.html",sheetHtml("Rental tags",r.map(i=>[i.tag,i.name]))); }
@@ -747,7 +778,7 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Enter"&&e.target.id==="q"){ const r=resolve(e.target.value); if(r&&(r.item||r.spot)){ e.preventDefault(); e.target.value=""; q=""; $("#res").innerHTML=resList(search("")); go(r.item?(r.item.tag||"item-"+r.item.id):r.spot); } }
 });
 document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.qin) return setQty(e.target.dataset.qin,e.target.value); if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
-document.addEventListener("change", async e=>{ if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
+document.addEventListener("change", async e=>{ if(e.target.id==="lfmt"){ localStorage.setItem("lfmt",e.target.value); toast("Label printer saved on this device"); return; } if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
 document.addEventListener("input", e=>{ if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
