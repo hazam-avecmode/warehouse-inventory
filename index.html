@@ -34,7 +34,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weigh
 .top{position:sticky;top:0;z-index:5;background:var(--sky);color:var(--skyink);box-shadow:0 1px 0 #0d2a4022}
 .bar{max-width:760px;margin:auto;position:relative;padding:14px 16px 0;text-align:center}
 .bar h1{font-size:clamp(26px,6vw,34px)}.bar .hb{position:absolute;right:16px;top:12px}
-.cmds{max-width:760px;margin:auto;display:flex;gap:10px;justify-content:center;padding:12px 16px 4px}.cmds:empty{display:none}
+.cmds{max-width:760px;margin:auto;display:flex;gap:10px;justify-content:center;padding:12px 16px 4px}.cmds:empty{display:none}.cmds{flex-wrap:wrap}.cmds .wtf{flex:1 1 100%;max-width:570px;background:var(--skyink);color:#fff}
 .cmds button{flex:1 1 0;max-width:280px;min-height:50px;border-radius:99px;border:2px solid var(--skyink);background:#ffffffcc;color:var(--skyink);font-size:17px}.cmds button.on{background:var(--skyink);color:#fff}
 .tabs{max-width:760px;margin:auto;display:flex;justify-content:safe center;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs a{flex:none;color:var(--skyink);text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
@@ -261,7 +261,7 @@ async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(
 /* ---------- views ---------- */
 function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){
-  $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button>`;
+  $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button><button class="wtf" data-act="whatsin">📷 What the hell is in here?</button>`;
   const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}</a>`).join("");
   const m=$("#main");
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
@@ -768,6 +768,8 @@ document.addEventListener("click", async e=>{
   if(a==="scanhere"){ const code=t.dataset.spot2; return scan(async txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); const it={...r.item},from=it.loc; it.loc=code; if(it.kind==="rental"&&it.status!=="Out") it.home=code; if(await saveItem(it,"move",{from,to:code})){ toast("Moved "+it.name); openSpot(code);} }); }
   if(["move","checkout","checkin","repair","pull","receive","count"].includes(a)) return actForm(id,a);
   if(a==="edit") return editForm(items.get(id));
+  if(a==="whatsin") return scan(txt=>{ const r=resolve(txt); if(!r) return toast("Couldn't read that code");
+    if(r.spot) return openSpot(r.spot); if(r.item) return r.item.loc?openSpot(up(r.item.loc)):openItem(r.item.id); toast("That code isn't a spot label"); });
   if(a==="printlabel") return printLabel(items.get(id));
   if(a==="labelimg") return saveLabelImage(items.get(id));
   if(a==="del"){ if(t.dataset.sure) return delItem(items.get(id)); t.dataset.sure=1; t.textContent="Tap again to delete"; return; }
