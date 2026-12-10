@@ -138,8 +138,9 @@ const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F"};
 const TABS = [["map","Map"],["materials","Materials"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
 const ADDR = /^[A-Z]{3}(-[A-Z0-9]{1,3}){0,4}$/, TAG = /^[A-Z]{1,3}-\d{3,6}$/;
+const isAddr = S => ADDR.test(S) && !!ZONES[S.split("-")[0]];
 let db=null, sb=null, me="", names={}, items=new Map(), logs=[], loaded=false;
-let view="find", q="", kindF="", sheet=null, scanCb=null;
+let view="find", q="", kindF="", sheet=null, openId=null, scanCb=null, signingOut=false;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const up = s => String(s||"").trim().toUpperCase();
@@ -191,7 +192,7 @@ function resolve(raw){
   const S=up(s); if(!S) return null;
   if(S.startsWith("ITEM-")){ const id=s.slice(5); if(items.has(id)) return {item:items.get(id)}; }
   for(const it of items.values()) if(up(it.tag)===S) return {item:it};
-  if(ADDR.test(S)) return {spot:S};
+  if(isAddr(S)) return {spot:S};
   return {text:s};
 }
 function go(raw){ const r=resolve(raw); if(!r) return; if(r.item) openItem(r.item.id); else if(r.spot) openSpot(r.spot); else { q=r.text; setView("find"); } }
@@ -248,12 +249,41 @@ async function decode(file){
 }
 
 /* ---------- data writes ---------- */
-async function saveItem(it, act, extra){
-  if(!db) return toast("Not connected. Sign in to save.");
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+// Reads the row fresh, applies fn to it, and writes it back only if nobody changed it in between; otherwise tries again.
+// fn returns nothing to save, false to stop quietly, or a message to show and stop.
+async function mutate(col, id, fn){
+  for(let i=0;i<5;i++){
+    const cur=await db.collection(col).doc(id).get(); if(!cur) throw new Error("it was deleted on another phone");
+    const d=JSON.parse(JSON.stringify(cur.data)); d.id=id; const r=fn(d);
+    if(r===false) return null; if(typeof r==="string"){ toast(r); return null; }
+    const clean=JSON.parse(JSON.stringify({...d,id:undefined}));
+    if(await db.collection(col).doc(id).set(clean,{ver:cur.ver})) return {...clean,id};
+    await sleep(150+Math.random()*250);
+  }
+  throw new Error("someone else is changing this right now. Try again");
+}
+function saveErr(e){
+  const m=String(e&&e.message||"");
+  if(e&&(e.status===401||/jwt|not authenticated|auth session/i.test(m))) return sessionLost();
+  toast("Couldn't save: "+(m||"no permission"));
+}
+// Changes an existing item. extra is the log detail, or a function of the saved item that returns it.
+async function changeItem(id, fn, act, extra){
+  if(!db){ toast("Not connected. Sign in to save."); return false; }
+  try{
+    const it=await mutate("items",id,d=>{ const r=fn(d); if(r===false||typeof r==="string") return r; d.updatedAt=Date.now(); d.updatedBy=me; });
+    if(!it) return false; items.set(id,it);
+    if(act) await addLog({act,item:id,name:it.name,...(typeof extra==="function"?extra(it):extra)}); render(); return it;
+  }catch(e){ saveErr(e); return false; }
+}
+// Saves a brand-new item. Returns true, "exists" if that id is already taken, or false on an error.
+async function createItem(it, act, extra){
+  if(!db){ toast("Not connected. Sign in to save."); return false; }
   it.updatedAt=Date.now(); it.updatedBy=me;
-  try{ await db.collection("items").doc(it.id).set(JSON.parse(JSON.stringify({...it,id:undefined}))); items.set(it.id,{...it});
-    if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
-  catch(e){ toast("Couldn't save: "+(e&&e.message||"no permission")); return false; }
+  try{ if(!await db.collection("items").doc(it.id).set(JSON.parse(JSON.stringify({...it,id:undefined})),{ver:null})) return "exists";
+    items.set(it.id,{...it}); if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
+  catch(e){ saveErr(e); return false; }
 }
 async function addLog(e){ try{ await db.collection("log").doc(rid()).set({t:Date.now(),by:me,...e}); }catch(_){} }
 async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(); items.delete(it.id); await addLog({act:"delete",item:it.id,name:it.name,from:it.loc}); closeSheet(); render(); toast("Deleted"); }catch(e){ toast("Couldn't delete"); } }
@@ -277,7 +307,7 @@ function vFind(){
 }
 function resList(list){
   if(!items.size) return `<div class="empty"><b>No items yet.</b><br>Add your first item, or paste a list in Setup.</div>`;
-  const T=up(q), spot=ADDR.test(T)&&T.length>=3 ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
+  const T=up(q), spot=isAddr(T) ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
   return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(rowHtml).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
 }
 function vMat(){
@@ -320,19 +350,26 @@ function vGive(){
 }
 function festForm(f){
   f=f||{lines:[]}; const g=[...items.values()].filter(i=>i.kind==="giveaway").sort((a,b)=>String(a.client).localeCompare(b.client)||a.name.localeCompare(b.name));
-  const q=id=>{ const l=(f.lines||[]).find(l=>l.item===id); return l?l.qty:""; };
+  const ln=id=>(f.lines||[]).find(l=>l.item===id), q=id=>{ const l=ln(id); return l?l.qty:""; };
   openSheet(`<div class="shead"><h2>${f.id?"Edit festival":"New festival"}</h2>${X}</div><form id="ffm" data-id="${esc(f.id||"")}">
   <div class="grid2">${fld("ffn","Festival name",f.name,"",'required placeholder="ACL Weekend 1"')}${fld("ffd","Date",f.date,"date")}</div>
   <h3 class="sm">How many of each go out?</h3>
-  ${g.length?g.map(i=>`<div class="frow"><div><b>${esc(i.name)}</b><div class="small muted">${esc(i.client||"")} · ${esc(num(i.qty))} ${esc(gUnit(i))} on hand</div></div><input type="number" min="0" inputmode="numeric" data-fq="${esc(i.id)}" value="${esc(q(i.id))}" placeholder="0" aria-label="${esc(i.name)} amount"></div>`).join(""):`<p class="muted">Add giveaway items first.</p>`}
+  ${g.length?g.map(i=>`<div class="frow"><div><b>${esc(i.name)}</b><div class="small muted">${esc(i.client||"")} · ${esc(num(i.qty))} ${esc(gUnit(i))} on hand${ln(i.id)?.sent?" · already sent":""}</div></div><input type="number" min="0" inputmode="numeric" data-fq="${esc(i.id)}" value="${esc(q(i.id))}" placeholder="0" aria-label="${esc(i.name)} amount" ${ln(i.id)?.sent?"disabled":""}></div>`).join(""):`<p class="muted">Add giveaway items first.</p>`}
   <div class="acts"><button class="p" type="submit">Save festival</button></div></form>`);
 }
 async function saveFest(f){ try{ await db.collection("packs").doc(f.id).set(JSON.parse(JSON.stringify({...f,id:undefined}))); fests.set(f.id,f); render(); return true; }catch(e){ toast("Couldn't save the festival"); return false; } }
 async function sendFest(id){
-  const f=fests.get(id); let n=0;
-  for(const l of f.lines||[]){ if(l.sent||!num(l.qty)) continue; const it=items.get(l.item); if(!it) continue;
-    const c={...it,qty:Math.max(0,num(it.qty)-num(l.qty))}; if(await saveItem(c,"pull",{qty:num(l.qty),note:f.name})){ l.sent=true; n++; } await new Promise(r=>setTimeout(r,150)); }
-  f.done=(f.lines||[]).every(l=>l.sent||!num(l.qty)); await saveFest({...f}); toast(`Sent ${n} item${n===1?"":"s"} to ${f.name}`);
+  const f=fests.get(id); if(!f) return; let n=0; const short=[];
+  const markLine=(item,sent)=>mutate("packs",id,d=>{ const l=(d.lines||[]).find(x=>x.item===item); if(!l||!!l.sent===sent) return false; l.sent=sent; });
+  for(const l0 of f.lines||[]){ const item=l0.item; if(l0.sent||!num(l0.qty)||!items.has(item)) continue;
+    // Claim the line first, so two phones tapping Send can't both take it out of stock.
+    let claimed; try{ claimed=await markLine(item,true); }catch(e){ saveErr(e); continue; } if(!claimed) continue; fests.set(id,claimed);
+    let took=0; const it=await changeItem(item,d=>{ took=Math.min(num(d.qty),num(l0.qty)); d.qty=num(d.qty)-took; },"pull",()=>({qty:took,note:f.name}));
+    if(it){ n++; if(took<num(l0.qty)) short.push(`${it.name} (${took} of ${num(l0.qty)})`); }
+    else { try{ const back=await markLine(item,false); if(back) fests.set(id,back); }catch(_){} }
+    await sleep(150); }
+  try{ const fin=await mutate("packs",id,d=>{ const done=(d.lines||[]).every(l=>l.sent||!num(l.qty)); if(!!d.done===done) return false; d.done=done; }); if(fin) fests.set(id,fin); }catch(_){}
+  render(); toast(`Sent ${n} item${n===1?"":"s"} to ${f.name}`+(short.length?`. Not enough stock for ${short.join(", ")}`:""));
 }
 const pendQ={}, pendT={};
 function stepper(it,big){ const q=num(it.qty)+(pendQ[it.id]||0);
@@ -342,10 +379,12 @@ function stepper(it,big){ const q=num(it.qty)+(pendQ[it.id]||0);
 function bumpQty(id,n){ const it=items.get(id); if(!it) return; const cur=num(it.qty)+(pendQ[id]||0); if(cur+n<0) n=-cur; pendQ[id]=(pendQ[id]||0)+n;
   document.querySelectorAll(`[data-qin="${CSS.escape(id)}"]`).forEach(e=>e.value=num(it.qty)+pendQ[id]);
   clearTimeout(pendT[id]); pendT[id]=setTimeout(()=>commitQty(id),900); }
-async function commitQty(id){ const d=pendQ[id]||0; delete pendQ[id]; if(!d) return; const it={...items.get(id)}; it.qty=Math.max(0,num(it.qty)+d);
-  if(await saveItem(it,d<0?(it.kind==="giveaway"?"pull":"used"):"receive",{qty:Math.abs(d)})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
-async function setQty(id,v){ const it={...items.get(id)}; if(v===""||num(v)===num(it.qty)) return; clearTimeout(pendT[id]); delete pendQ[id]; it.qty=Math.max(0,num(v));
-  if(await saveItem(it,"count",{qty:it.qty})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
+async function commitQty(id){ const d=pendQ[id]||0; delete pendQ[id]; if(!d) return; let ch=0;
+  const it=await changeItem(id,x=>{ const was=num(x.qty); x.qty=Math.max(0,was+d); ch=x.qty-was; if(!ch) return false; },d<0?(items.get(id)?.kind==="giveaway"?"pull":"used"):"receive",()=>({qty:Math.abs(ch)}));
+  if(it){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet&&openId===id) openItem(id); } else render(); }
+async function setQty(id,v){ if(!items.has(id)||v==="") return; clearTimeout(pendT[id]); delete pendQ[id]; const n=Math.max(0,num(v));
+  const it=await changeItem(id,x=>{ if(num(x.qty)===n) return false; x.qty=n; },"count",{qty:n});
+  if(it){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet&&openId===id) openItem(id); } else render(); }
 function vLog(){
   return `<h2>Activity</h2><p class="muted">The latest 150 changes, newest first.</p>` + (logs.length ? logs.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("") : `<div class="empty">Nothing logged yet.</div>`);
 }
@@ -364,6 +403,8 @@ function vSetup(){
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
   <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-C-2-L,lighting uplight wash"></textarea>
   <div class="acts"><button class="p" data-act="import">Import rows</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
+  <h3>Back up and restore</h3><p class="small muted">The full backup holds every item with its check-outs and repairs, every packing list and festival, and the activity history. Download one once a month and keep it in the shared drive. Restoring adds back anything that's missing and never changes what's already here.</p>
+  <div class="acts"><button class="p" data-act="backup">Download full backup</button><button data-act="restore">Restore from a backup file</button></div><input type="file" id="restorefile" accept=".json,application/json" hidden>
   ${[...items.values()].some(i=>i.sample)?`<h3>Sample data</h3><p class="small muted">The app started with a few example items so you can try it.</p><div class="acts"><button data-act="clearsamples">Remove sample items</button></div>`:""}`;
 }
 
@@ -438,7 +479,7 @@ const stem=w=>w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w;
 function parseLine(raw){
   let t=raw.replace(/^\s*(?:[-*•◦▪]|\[\s?[xX]?\s?\]|☐|☑|✅|\d+[.)])\s*/,"").trim(); let qty=1, m;
   if((m=t.match(/^(\d+)\s*(?:x|×)?\s+(.+)$/i))){ qty=+m[1]; t=m[2]; }
-  else if((m=t.match(/^(.+?)\s*(?:[x×]\s*(\d+)|\((\d+)\))$/i))){ t=m[1]; qty=+(m[2]||m[3]); }
+  else if((m=t.match(/^(.+?)(?:\s+[x×]\s*(\d+)|\s*\((\d+)\))$/i))){ t=m[1]; qty=+(m[2]||m[3]); }
   return {text:t.trim(),qty};
 }
 function candidates(text,n){
@@ -471,6 +512,7 @@ function vPackOne(p){
   <h3>Walking order</h3>${found.map(line).join("")||`<div class="empty">Nothing matched yet.</div>`}</div></div>
   <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`;
 }
+async function updPack(id,fn){ try{ const p=await mutate("packs",id,fn); if(p) packs.set(id,p); }catch(e){ toast("Couldn't save the list"); } render(); }
 async function savePack(p){ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); packs.set(p.id,p); render(); return true; }catch(e){ toast("Couldn't save the list"); return false; } }
 async function makePack(){
   const raw=$("#pt").value.split(/\n/).map(s=>s.trim()).filter(s=>s&&!/^#+\s/.test(s)); if(!raw.length) return toast("Paste a list first");
@@ -486,9 +528,10 @@ function repick(i){
   <div class="acts"><button class="g" data-pickit="" data-li="${i}">Leave unmatched</button></div>`);
 }
 async function packOut(){
-  const p=packs.get(curPack); let n=0;
-  for(const l of p.lines){ const it=l.item&&items.get(l.item); if(!it||it.kind!=="rental") continue; const o=rOuts(it), want=Math.min(rTot(it),Math.max(1,num(l.qty)||1)), k=Math.min(rAvail(it),want-num(o[p.job])); if(k<1) continue;
-    o[p.job]=num(o[p.job])+k; const c=setOuts({...it},o); if(await saveItem(c,"out",{job:p.job,from:it.loc,qty:k})) n++; await new Promise(r=>setTimeout(r,200)); }
+  const p=packs.get(curPack), job=p.job; let n=0;
+  for(const l of p.lines){ const it=l.item&&items.get(l.item); if(!it||it.kind!=="rental") continue; let k=0;
+    const ok=await changeItem(it.id,d=>{ const o=rOuts(d), want=Math.min(rTot(d),Math.max(1,num(l.qty)||1)); k=Math.min(rAvail(d),want-num(o[job])); if(k<1) return false; o[job]=num(o[job])+k; setOuts(d,o); },"out",d=>({job,from:d.loc,qty:k}));
+    if(ok) n++; await sleep(200); }
   toast(`Checked out ${n} rental${n===1?"":"s"} to ${p.job}`);
 }
 
@@ -513,41 +556,60 @@ function sheetHtml(title, entries){
 p{font-size:12px}@media print{p{display:none}}</style></head><body><p>Print at 100% scale on letter paper, or on Avery-style sheets.</p><div class="g">`+
   entries.map(([k,sub])=>{ const z=ZONES[k.split("-")[0]]; return `<div class="l" style="--c:${z?z[1]:"#222"}">${qrSvg(APP_URL+"#"+k)}<div><div class="t">${esc(k)}</div><div class="s">${esc(sub||(z?z[0]:""))}</div></div></div>`; }).join("")+`</div></body></html>`;
 }
+async function backupAll(btn){ btn.disabled=true;
+  try{ const [it,pk,lg]=await Promise.all(["items","packs","log"].map(c=>db.collection(c).all()));
+    await download(`inventory-backup-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:"avecmode-inventory",version:1,exportedAt:new Date().toISOString(),items:it,packs:pk,log:lg}));
+    toast(`Backed up ${it.length} items, ${pk.length} lists and festivals, and ${lg.length} history entries`); }
+  catch(e){ toast("Couldn't make the backup: "+(e&&e.message||"unknown error")); }
+  btn.disabled=false; }
+async function restoreBackup(file){ if(!file) return; let b; try{ b=JSON.parse(await file.text()); }catch(_){ b=null; }
+  if(!b||b.app!=="avecmode-inventory"||!Array.isArray(b.items)) return toast("That file isn't a backup from this app");
+  const add=b.items.filter(i=>i&&i.id&&!items.has(i.id));
+  try{ toast("Restoring…"); await db.collection("items").insertMissing(add); await db.collection("packs").insertMissing((b.packs||[]).filter(x=>x&&x.id)); await db.collection("log").insertMissing((b.log||[]).filter(x=>x&&x.id));
+    toast(`Restored ${add.length} missing item${add.length===1?"":"s"} plus lists, festivals and history. Anything already in the app was left as it is.`); }
+  catch(e){ toast("Couldn't restore: "+(e&&e.message||"unknown error")); } }
 async function download(filename, data){
-  const type=filename.endsWith(".csv")?"text/csv":"text/html", u=URL.createObjectURL(new Blob([data],{type}));
+  const type=filename.endsWith(".csv")?"text/csv":filename.endsWith(".json")?"application/json":"text/html", u=URL.createObjectURL(new Blob([data],{type}));
   const a=document.createElement("a"); a.href=u; a.download=filename; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000);
 }
 
 /* ---------- CSV ---------- */
-const COLS=["kind","name","mform","thick","size","length","tag","loc","keywords","qty","unit","perCase","min","client","job","link","notes","status","home"];
+const COLS=["id","kind","name","mform","thick","size","length","tag","loc","keywords","qty","unit","perCase","min","client","campaign","job","link","notes","status","home","broken","outs","repairs"];
+const KIND_ALIAS={rental:"rental",rentals:"rental",material:"material",materials:"material",giveaway:"giveaway",giveaways:"giveaway",build:"build",builds:"build",fabrication:"build",fab:"build",part:"part",parts:"part","small part":"part","small parts":"part"};
 function parseCSV(t){ const rows=[]; let r=[],f="",qt=false; const d=t.includes("\t")&&!t.split("\n")[0].includes(",")?"\t":",";
   for(let i=0;i<t.length;i++){ const c=t[i]; if(qt){ if(c==='"'&&t[i+1]==='"'){f+='"';i++;} else if(c==='"') qt=false; else f+=c; }
     else if(c==='"') qt=true; else if(c===d){r.push(f);f="";} else if(c==="\n"){r.push(f);rows.push(r);r=[];f="";} else if(c!=="\r") f+=c; }
   if(f||r.length){r.push(f);rows.push(r);} return rows.filter(r=>r.some(x=>x.trim())); }
-function toCSV(){ const e=v=>{v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+function toCSV(){ const e=v=>{v=v&&typeof v==="object"?JSON.stringify(v):String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
   return [COLS.join(","),...[...items.values()].map(i=>COLS.map(c=>e(i[c])).join(","))].join("\n"); }
 async function importRows(){
   const rows=parseCSV($("#imp").value); if(rows.length<2) return toast("Paste a header row and at least one item");
-  const h=rows[0].map(x=>COLS.find(c=>c.toLowerCase()===x.trim().toLowerCase())||""); let n=0, skip=0, total=rows.length-1, btn=$("[data-act=import]");
+  const h=rows[0].map(x=>COLS.find(c=>c.toLowerCase()===x.trim().toLowerCase())||""); let n=0, skip=0, bad=0, total=rows.length-1, btn=$("[data-act=import]");
+  const key=i=>[i.kind,String(i.name||"").trim().toLowerCase(),up(i.loc)].join("|");
   for(const r of rows.slice(1)){ const o={}; h.forEach((k,i)=>{ if(k&&r[i]!=null&&r[i].trim()!=="") o[k]=r[i].trim(); });
-    if(o.tag&&[...items.values()].some(x=>up(x.tag)===up(o.tag))){ skip++; continue; }
-    if(btn) btn.textContent=`Importing ${n+skip+1} of ${total}…`;
-    if(!o.name) continue; o.kind=KINDS[o.kind]?o.kind:(o.kind==="small parts"?"part":"part"); o.loc=up(o.loc); o.tag=up(o.tag);
-    ["qty","min","perCase"].forEach(k=>{ if(o[k]!=null) o[k]=num(o[k]); }); if(o.link&&!/^https?:\/\//i.test(o.link)) o.link="https://"+o.link; if(o.kind==="rental"){ o.status=o.status||"In"; o.home=up(o.home)||o.loc; }
-    const id=(o.kind==="rental"&&o.tag)?o.tag:rid(); if(await saveItem({id,...o},"add",{to:o.loc})) n++;
-    await new Promise(r=>setTimeout(r,150)); }
-  toast(`Imported ${n} items${skip?`, skipped ${skip} already in the app`:""}`); $("#imp").value=""; if(btn) btn.textContent="Import rows";
+    if(btn) btn.textContent=`Importing ${n+skip+bad+1} of ${total}…`;
+    if(!o.name){ bad++; continue; }
+    o.kind=KIND_ALIAS[String(o.kind||"").trim().toLowerCase()]||"part"; o.loc=up(o.loc); o.tag=up(o.tag);
+    ["qty","min","perCase","broken"].forEach(k=>{ if(o[k]!=null) o[k]=num(o[k]); });
+    ["outs","repairs"].forEach(k=>{ if(o[k]!=null){ try{ o[k]=JSON.parse(o[k]); }catch(_){ delete o[k]; } } });
+    if(o.link&&!/^https?:\/\//i.test(o.link)) o.link="https://"+o.link; if(o.kind==="rental"){ o.status=o.status||"In"; o.home=up(o.home)||o.loc; }
+    const id=o.id||((o.kind==="rental"&&o.tag)?o.tag:rid()); delete o.id;
+    // Already in the app: same id, same tag, or (for untagged items) same kind, name and spot.
+    if(items.has(id)||(o.tag&&[...items.values()].some(x=>up(x.tag)===o.tag))||(!o.tag&&[...items.values()].some(x=>!x.tag&&key(x)===key(o)))){ skip++; continue; }
+    const res=await createItem({id,...o},"add",{to:o.loc}); if(res===true) n++; else if(res==="exists") skip++; else bad++;
+    await sleep(150); }
+  toast(`Imported ${n} items${skip?`, skipped ${skip} already in the app`:""}${bad?`, ${bad} couldn't be added (no name or a save error)`:""}`); $("#imp").value=""; if(btn) btn.textContent="Import rows";
 }
 
 /* ---------- sheets (panels) ---------- */
-function openSheet(html){ sheet=true; $("#ov").innerHTML=`<div class="veil" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const f=$("#ov input,#ov select"); }
-function closeSheet(){ sheet=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
+function openSheet(html){ sheet=true; openId=null; $("#ov").innerHTML=`<div class="veil" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const f=$("#ov input,#ov select"); }
+function closeSheet(){ sheet=null; openId=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
 const X=`<button class="g" data-close="1" aria-label="Close">Close</button>`;
 function openItem(id){
   const it=items.get(id); if(!it) return toast("Item not found");
   const hist=logs.filter(l=>l.item===id).slice(0,6);
   let acts=`<button class="p" data-act="move">Move</button>`;
-  if(it.kind==="rental") acts = `${rAvail(it)>0?`<button class="p" data-act="checkout">Check out to job</button>`:""}${rOutN(it)>0?`<button class="${rAvail(it)>0?"":"p"}" data-act="checkin">Check in</button>`:""}<button data-act="move">Move</button>${it.status==="Repair"?`<button data-act="checkin">Back from repair</button>`:""}`;
+  if(it.kind==="rental") acts = `${rAvail(it)>0?`<button class="p" data-act="checkout">Check out to job</button>`:""}${rOutN(it)>0?`<button class="${rAvail(it)>0?"":"p"}" data-act="checkin">Check in</button>`:""}<button data-act="move">Move</button>${it.status==="Repair"?`<button data-act="unrepair">Back from repair</button>`:""}`;
   if(it.kind==="giveaway") acts=`<button class="p" data-act="pull">Log a pull</button><button data-act="receive">Receive more</button><button data-act="move">Move</button>`;
   if(it.kind==="material"||it.kind==="part") acts+=`<button data-act="count">Update count</button>`;
   if(it.kind==="build") acts+=["In progress","Ready","Shipped"].filter(s=>s!==(it.status||"In progress")).map(s=>`<button data-status="${s}">Mark ${s}</button>`).join("");
@@ -556,11 +618,11 @@ function openItem(id){
   <div class="where"><div>${label(it.loc,true)}${it.loc&&ZONES[up(it.loc).split("-")[0]]?`<p class="small muted">${esc(ZONES[up(it.loc).split("-")[0]][0])}</p>`:""}</div>${it.loc?mapSvg(it.loc,true):""}</div>
   ${it.kind==="giveaway"?stepper(it,true):(it.kind==="material"||it.kind==="part")?`<p class="small muted" style="margin:10px 0 -6px">Used some? Tap − for each one you take. + when more arrive.</p>${stepper(it,true)}`:""}
   ${it.kind==="rental"?`<div class="repbox"><div><b>Need repair</b><span class="small muted">${it.qty>1?`of ${esc(it.qty)} total`:"tap + if it's damaged"}</span></div><div class="rstep"><button type="button" data-rep="-1" data-rid="${esc(id)}" aria-label="One fixed">−</button><span class="qty${num(it.broken)>0?" bad":""}">${num(it.broken)}</span><button type="button" data-repadd="${esc(id)}" aria-label="One more needs repair">+</button></div></div>
-  <div id="repform"></div>${(it.repairs||[]).map((r,i)=>`<div class="repnote"><div><b>${r.n>1?esc(r.n)+"× ":""}${esc(r.note||"No description")}</b><div class="small muted">${esc(ago(r.t))} · ${esc(who(r.by))}</div></div><button type="button" data-fixed="${i}" data-rid="${esc(id)}">Fixed</button></div>`).join("")}`:""}
+  <div id="repform"></div>${(it.repairs||[]).map((r,i)=>`<div class="repnote"><div><b>${r.n>1?esc(r.n)+"× ":""}${esc(r.note||"No description")}</b><div class="small muted">${esc(ago(r.t))} · ${esc(who(r.by))}</div></div><button type="button" data-fixed="${esc(r.t)}" data-rid="${esc(id)}">Fixed</button></div>`).join("")}`:""}
   <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
   <dl>${dlx.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
   ${hist.length?`<h3>History</h3>${hist.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("")}`:""}
-  <div class="acts" data-item="${esc(id)}">${/^https:\/\//i.test(it.link||"")?`<a class="btn p" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a>`:""}<button data-act="printlabel">Print barcode label</button><button data-act="edit">Edit</button><button class="g" data-act="del">Delete</button></div>`);
+  <div class="acts" data-item="${esc(id)}">${/^https:\/\//i.test(it.link||"")?`<a class="btn p" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a>`:""}<button data-act="printlabel">Print barcode label</button><button data-act="edit">Edit</button><button class="g" data-act="del">Delete</button></div>`); openId=id;
 }
 function openSpot(code){
   const here=[...items.values()].filter(i=>up(i.loc)===code||up(i.loc).startsWith(code+"-")), z=ZONES[code.split("-")[0]];
@@ -568,6 +630,7 @@ function openSpot(code){
   <h3>${here.length?here.length+" item"+(here.length>1?"s":"")+" here":"Nothing recorded here"}</h3>${here.map(rowHtml).join("")}
   <div class="acts"><button class="p" data-newat="${esc(code)}">+ Add item here</button><button data-act="scanhere" data-spot2="${esc(code)}">Scan item to move here</button></div>`);
 }
+const badSpot=S=>[...items.values()].some(i=>i.tag&&up(i.tag)===S)?`${S} is an item tag, not a spot. Scan the spot label instead.`:`${S} isn't a spot address. Spots look like RNT-C-2-L or BLD-1.`;
 function fld(id,lab,val,type,extra){ return `<div><label for="${id}">${lab}</label><input id="${id}" ${type?`type="${type}"`:""} value="${esc(val??"")}" ${extra||""}></div>`; }
 function nextTag(kind){ const P=TAGP[kind]||"M", re=new RegExp("^"+P+"-(\\d+)$"); let m=0; for(const i of items.values()){ const x=String(i.tag||"").match(re); if(x) m=Math.max(m,+x[1]); } return P+"-"+String(m+1).padStart(4,"0"); }
 const rng=(a,b,w)=>{ const o=[]; for(let i=a;i<=b;i++) o.push(w?String(i).padStart(w,"0"):String(i)); return o; };
@@ -585,7 +648,7 @@ function editForm(it){
   <label for="fk">What kind of item is it?</label><select id="fk">${kinds.map(a=>`<option value="${a}" ${a===k?"selected":""}>${KINDS[a]}</option>`).join("")}</select>
   ${k==="giveaway"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||CLIENTS[0], isOther=cur&&!known.includes(cur);
     return `<div class="grid2"><div><label for="fc">Client</label><select id="fc">${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${isOther?"selected":""}>Other client…</option></select>
-    <input id="fco" placeholder="Client name" value="${isOther?esc(cur):""}" style="margin-top:6px" ${isOther?"":"hidden"}></div>`+`</div>`; })():""}
+    <input id="fco" placeholder="Client name" value="${isOther?esc(cur):""}" style="margin-top:6px" ${isOther?"":"hidden"}></div>`+fld("fg","Campaign (optional)",it.campaign,"",'placeholder="Summer 2026"')+`</div>`; })():""}
   ${k==="material"?`${fld("fn","Material name",it.name,"",'required placeholder="Baltic birch plywood, MDF, pine, steel square tube…"')}
   <div class="grid2"><div><label for="fmf">What form is it?</label><select id="fmf">${Object.entries(MFORMS).map(([a,b])=>`<option value="${a}" ${a===(it.mform||"sheet")?"selected":""}>${b}</option>`).join("")}</select></div>
   ${(()=>{ const mf=it.mform||"sheet"; const dl=(id,arr)=>`<datalist id="${id}">${arr.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`;
@@ -617,8 +680,8 @@ function readForm(base){
   return o;
 }
 function barcodeSvg(text){ if(!window.JsBarcode) return ""; try{ const n=document.createElementNS("http://www.w3.org/2000/svg","svg"); JsBarcode(n,text,{format:"CODE128",displayValue:false,margin:0,height:60,width:2}); return n.outerHTML; }catch(_){ return ""; } }
-function printLabel(it){
-  const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], bc=barcodeSvg(tag), qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
+function printLabel(it, win){
+  const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], bc=barcodeSvg(it.tag||"item-"+it.id), qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
 @page{size:3in 2in;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
 .l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1fr .8in;grid-template-rows:auto auto 1fr auto;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
@@ -630,7 +693,7 @@ function printLabel(it){
 <div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="q">${qr}</div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t">${esc(tag)}</div>
 <div class="bc">${bc}</div><div class="s">Home spot: <b>${esc(it.loc||"not set")}</b>${z?" · "+esc(z[0]):""}</div></div>
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
-  const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close();
+  const w=win||window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close();
 }
 function qtyPick(lab,max,val){ return `<div class="qp"><label for="a4">${lab} <span class="muted small">(${max} available)</span></label><div class="rstep"><button type="button" data-qp="-1" aria-label="One less">−</button><input id="a4" type="number" inputmode="numeric" min="1" max="${max}" value="${val}"><button type="button" data-qp="1" aria-label="One more">+</button><button type="button" data-qp="all">All ${max}</button></div></div>`; }
 function actForm(id,act){
@@ -645,36 +708,39 @@ function actForm(id,act){
     count:fld("a1","Counted on hand",it.qty??"","number",'inputmode="decimal"')}[act];
   box.innerHTML=`<form id="af" data-act2="${act}" class="note">${f}<div class="acts"><button class="p" type="submit">Save</button><button type="button" class="g" data-cancel="1">Cancel</button></div></form>`;
   const i=$("#a1"); if(i&&act!=="checkin"){ i.focus(); i.select&&i.select(); }
-  $("#a3")?.addEventListener("change",()=>{ const n=rOuts(it)[$("#a3").value]||1, q=$("#a4"); if(q){ q.max=n; q.value=n; q.closest(".qp").querySelector(".muted").textContent=`(${n} out)`; q.closest(".qp").querySelector('[data-qp="all"]').textContent="All "+n; } });
+  $("#a3")?.addEventListener("change",()=>{ const n=rOuts(it)[$("#a3").value]||1, q=$("#af #a4"); if(q){ q.max=n; q.value=n; q.closest(".qp").querySelector(".muted").textContent=`(${n} out)`; q.closest(".qp").querySelector('[data-qp="all"]').textContent="All "+n; } });
 }
 async function doAct(id,act){
-  const it={...items.get(id)}, a1=($("#a1")?.value||"").trim(), a2=($("#a2")?.value||"").trim(); let ok;
-  if(act==="move"){ const to=up(a1); if(!to) return toast("Enter a spot"); const from=it.loc; it.loc=to; if(it.kind==="rental"&&it.status!=="Out") it.home=to; ok=await saveItem(it,"move",{from,to}); }
-  const a4=$("#a4")?Math.floor(num($("#a4").value)):null, a3=($("#a3")?.value||"").trim();
-  if(act==="checkout"){ if(!a1) return toast("Enter the job"); const n=a4??rAvail(it); if(n<1) return toast("Enter how many"); if(n>rAvail(it)) return toast(`Only ${rAvail(it)} available`);
-    const o=rOuts(it); o[a1]=num(o[a1])+n; setOuts(it,o); ok=await saveItem(it,"out",{job:a1,from:it.loc,qty:n}); }
-  if(act==="checkin"){ const to=up(a1)||it.home||it.loc, o=rOuts(it), j=a3||Object.keys(o)[0]; const n=Math.min(a4??num(o[j]),num(o[j])); if(n<1) return toast("Enter how many");
-    o[j]=num(o[j])-n; setOuts(it,o); if(it.status==="Repair") it.status="In"; it.loc=to; it.home=to; ok=await saveItem(it,"in",{to,job:j,qty:n}); }
-  if(act==="repair"){ it.status="Repair"; it.notes=a1?[it.notes,"Repair: "+a1].filter(Boolean).join("\n"):it.notes; ok=await saveItem(it,"repair",{note:a1}); }
-  if(act==="pull"){ const n=num(a1); if(n<=0) return toast("Enter how many"); if(n>num(it.qty)&&!confirmOver(it,n)) return; it.qty=num(it.qty)-n; ok=await saveItem(it,"pull",{qty:n,note:a2}); }
-  if(act==="receive"){ const n=num(a1); if(n<=0) return toast("Enter how many"); it.qty=num(it.qty)+n; ok=await saveItem(it,"receive",{qty:n}); }
-  if(act==="count"){ if(a1==="") return toast("Enter the count"); it.qty=num(a1); ok=await saveItem(it,"count",{qty:it.qty}); }
+  const v=s=>($("#af "+s)?.value||"").trim(), a1=v("#a1"), a2=v("#a2"), a3=v("#a3"), a4=$("#af #a4")?Math.floor(num($("#af #a4").value)):null; let ok;
+  if(act==="move"){ const to=up(a1); if(!to) return toast("Enter a spot"); if(!isAddr(to)) return toast(badSpot(to)); let from;
+    ok=await changeItem(id,d=>{ from=d.loc; d.loc=to; if(d.kind==="rental"&&d.status!=="Out") d.home=to; },"move",()=>({from,to})); }
+  if(act==="checkout"){ if(!a1) return toast("Enter the job"); if(a4!=null&&a4<1) return toast("Enter how many"); let n;
+    ok=await changeItem(id,d=>{ const av=rAvail(d); n=a4??av; if(av<1) return "All of these are already out"; if(n>av) return `Only ${av} available`; const o=rOuts(d); o[a1]=num(o[a1])+n; setOuts(d,o); },"out",d=>({job:a1,from:d.loc,qty:n})); }
+  if(act==="checkin"){ const want=up(a1); if(want&&!isAddr(want)) return toast(badSpot(want)); let n,j,to;
+    ok=await changeItem(id,d=>{ const o=rOuts(d); j=a3||Object.keys(o)[0]; n=Math.min(a4??num(o[j]),num(o[j])); if(!(n>=1)) return `None of these are out${j?" on "+j:""}`;
+      o[j]=num(o[j])-n; setOuts(d,o); if(d.status==="Repair") d.status="In"; to=want||d.home||d.loc; d.loc=to; d.home=to; },"in",()=>({to,job:j,qty:n})); }
+  if(act==="unrepair") ok=await changeItem(id,d=>{ if(d.status!=="Repair") return false; d.status=rOutN(d)>=rTot(d)?"Out":"In"; },"status",{note:"back from repair"});
+  if(act==="repair") ok=await changeItem(id,d=>{ d.status="Repair"; if(a1) d.notes=[d.notes,"Repair: "+a1].filter(Boolean).join("\n"); },"repair",{note:a1});
+  if(act==="pull"){ const n=num(a1); if(n<=0) return toast("Enter how many"); ok=await changeItem(id,d=>{ if(n>num(d.qty)) return `Only ${num(d.qty)} on hand. Fix the count first if that's wrong.`; d.qty=num(d.qty)-n; },"pull",{qty:n,note:a2}); }
+  if(act==="receive"){ const n=num(a1); if(n<=0) return toast("Enter how many"); ok=await changeItem(id,d=>{ d.qty=num(d.qty)+n; },"receive",{qty:n}); }
+  if(act==="count"){ if(a1==="") return toast("Enter the count"); const n=num(a1); ok=await changeItem(id,d=>{ d.qty=n; },"count",{qty:n}); }
   if(ok){ toast("Saved"); openItem(id); }
 }
-function confirmOver(it,n){ toast(`Only ${num(it.qty)} on hand. Fix the count first if that's wrong.`); return false; }
 
 /* ---------- events ---------- */
 document.addEventListener("click", async e=>{
   const ra=e.target.closest("[data-repadd]"); if(ra){ const it=items.get(ra.dataset.repadd), left=rTot(it)-num(it.broken); if(left<1) return toast("That's all of them");
     $("#repform").innerHTML=`<form id="rf" class="note"><div><label for="r1">What's wrong?</label><textarea id="r1" rows="2" placeholder="e.g. cracked leg, loose seat"></textarea></div>${left>1?qtyPick("How many have this problem",left,1).replace(/id="a4"/,'id="a4"'):""}<div class="acts"><button class="p" type="submit">Mark as needing repair</button><button type="button" class="g" data-rcancel="1">Cancel</button></div></form>`;
-    $("#r1").focus(); $("#rf").onsubmit=async ev=>{ ev.preventDefault(); const c={...items.get(it.id)}, n=Math.max(1,Math.min(rTot(c)-num(c.broken),Math.floor(num($("#a4")?.value||1)))), note=$("#r1").value.trim();
-      c.broken=num(c.broken)+n; c.repairs=[...(c.repairs||[]),{n,note,t:Date.now(),by:me}]; if(await saveItem(c,"broken",{n:c.broken,note})) openItem(c.id); }; return; }
+    $("#r1").focus(); $("#rf").onsubmit=async ev=>{ ev.preventDefault(); const want=Math.max(1,Math.floor(num($("#rf #a4")?.value||1))), note=$("#r1").value.trim(); let n;
+      if(await changeItem(it.id,c=>{ n=Math.min(rTot(c)-num(c.broken),want); if(n<1) return "That's all of them"; c.broken=num(c.broken)+n; c.repairs=[...(c.repairs||[]),{n,note,t:Date.now(),by:me}]; },"broken",c=>({n:c.broken,note}))) openItem(it.id); }; return; }
   if(e.target.closest("[data-rcancel]")){ $("#repform").innerHTML=""; return; }
-  const fx=e.target.closest("[data-fixed]"); if(fx){ const c={...items.get(fx.dataset.rid)}, rs=[...(c.repairs||[])], r=rs.splice(+fx.dataset.fixed,1)[0]; if(!r) return; c.repairs=rs; c.broken=Math.max(0,num(c.broken)-num(r.n||1)); fx.disabled=true; if(await saveItem(c,"fixed",{n:r.n||1,note:r.note})) openItem(c.id); return; }
-  const rb=e.target.closest("[data-rep]"); if(rb){ const it={...items.get(rb.dataset.rid)}; const max=num(it.qty)>0?num(it.qty):1, b=Math.min(max,Math.max(0,num(it.broken)+ +rb.dataset.rep)); if(b===num(it.broken)) return toast(b?"That's all of them":"None need repair");
-    if(+rb.dataset.rep<0&&(it.repairs||[]).length){ const rs=it.repairs.map(r=>({...r})); rs[0].n=num(rs[0].n||1)-1; if(rs[0].n<1) rs.shift(); it.repairs=rs; }
-    it.broken=b; rb.disabled=true; if(await saveItem(it,"broken",{n:b})) openItem(it.id); return; }
-  const qp=e.target.closest("[data-qp]"); if(qp){ const i=$("#a4"), mx=num(i.max)||1; i.value=qp.dataset.qp==="all"?mx:Math.min(mx,Math.max(1,num(i.value)+ +qp.dataset.qp)); return; }
+  const fx=e.target.closest("[data-fixed]"); if(fx){ const t0=fx.dataset.fixed, rid0=fx.dataset.rid; let r; fx.disabled=true;
+    if(await changeItem(rid0,c=>{ const rs=[...(c.repairs||[])], i=rs.findIndex(x=>String(x.t)===t0); if(i<0) return "Already marked fixed"; r=rs.splice(i,1)[0]; c.repairs=rs; c.broken=Math.max(0,num(c.broken)-num(r.n||1)); },"fixed",()=>({n:r.n||1,note:r.note}))) openItem(rid0); else fx.disabled=false; return; }
+  const rb=e.target.closest("[data-rep]"); if(rb){ const step=+rb.dataset.rep, rid0=rb.dataset.rid; let b; rb.disabled=true;
+    const ok=await changeItem(rid0,it=>{ const max=num(it.qty)>0?num(it.qty):1; b=Math.min(max,Math.max(0,num(it.broken)+step)); if(b===num(it.broken)) return b?"That's all of them":"None need repair";
+      if(step<0&&(it.repairs||[]).length){ const rs=it.repairs.map(r=>({...r})); rs[0].n=num(rs[0].n||1)-1; if(rs[0].n<1) rs.shift(); it.repairs=rs; } it.broken=b; },"broken",()=>({n:b}));
+    if(ok) openItem(rid0); else rb.disabled=false; return; }
+  const qp=e.target.closest("[data-qp]"); if(qp){ const i=qp.closest(".qp").querySelector("input"), mx=num(i.max)||1; i.value=qp.dataset.qp==="all"?mx:Math.min(mx,Math.max(1,num(i.value)+ +qp.dataset.qp)); return; }
   const q=e.target.closest("[data-q]"); if(q){ return bumpQty(q.closest("[data-sid]").dataset.sid, +q.dataset.q); }
   const pl=e.target.closest("[data-pallet]"); if(pl){ const el=$("#fl"); el.value=pl.dataset.pallet; el.dispatchEvent(new Event("input",{bubbles:true})); document.querySelectorAll("[data-pallet]").forEach(b=>b.classList.toggle("on",b===pl)); return; }
   if(e.target.closest(".step")) return;
@@ -686,25 +752,27 @@ document.addEventListener("click", async e=>{
   if(t.dataset.close && e.target!==t && !e.target.closest("button[data-close]")) return;
   if(t.dataset.tab){ e.preventDefault(); if(t.dataset.tab==="pack") curPack=null; setView(t.dataset.tab); if(t.dataset.tab==="find") $("#q")?.focus(); return; }
   if(t.dataset.pack){ curPack=t.dataset.pack; render(); return window.scrollTo(0,0); }
-  if(t.dataset.tick!=null){ const p=packs.get(curPack), l=p.lines[+t.dataset.tick]; l.done=t.checked; return savePack({...p}); }
+  if(t.dataset.tick!=null){ const i=+t.dataset.tick, on=t.checked; return updPack(curPack,d=>{ if(!d.lines[i]||!!d.lines[i].done===on) return false; d.lines[i].done=on; }); }
   if(t.dataset.repick!=null) return repick(+t.dataset.repick);
-  if(t.dataset.pickit!=null){ const p=packs.get(curPack); p.lines[+t.dataset.li].item=t.dataset.pickit||null; closeSheet(); return savePack({...p}); }
+  if(t.dataset.pickit!=null){ const i=+t.dataset.li, pick=t.dataset.pickit||null; closeSheet(); return updPack(curPack,d=>{ if(!d.lines[i]) return false; d.lines[i].item=pick; }); }
   if(t.dataset.close) return closeSheet();
   if(t.dataset.open!=null){ if(t.dataset.open) openItem(t.dataset.open); return; }
   if(t.dataset.spot) return openSpot(t.dataset.spot);
   if(t.dataset.kind!=null){ kindF=t.dataset.kind; return render(); }
   if(t.dataset.newat) return editForm({loc:t.dataset.newat,kind:t.dataset.newat.startsWith("RNT")?"rental":t.dataset.newat.startsWith("GVY")?"giveaway":"material"});
-  if(t.dataset.scanto){ const id=t.dataset.scanto; return scan(txt=>{ const r=resolve(txt); const el=$("#"+id); el.value=r&&r.spot?r.spot:up(txt.split("#").pop()); el.dispatchEvent(new Event("input",{bubbles:true})); }); }
+  if(t.dataset.scanto){ const id=t.dataset.scanto; return scan(txt=>{ const r=resolve(txt); if(!r||!r.spot) return toast(r&&r.item?`That's the tag for ${r.item.name}, not a spot. Scan the spot label instead.`:badSpot(up(String(txt).split("#").pop()))); const el=$("#"+id); el.value=r.spot; el.dispatchEvent(new Event("input",{bubbles:true})); }); }
   if(t.dataset.cancel){ $("#actform").innerHTML=""; return; }
   const id=t.closest("[data-item]")?.dataset.item;
-  if(t.dataset.status){ const it={...items.get(id),status:t.dataset.status}; if(await saveItem(it,"status",{note:t.dataset.status})) openItem(id); return; }
+  if(t.dataset.status){ const s=t.dataset.status; if(await changeItem(id,d=>{ if((d.status||"In progress")===s) return false; d.status=s; },"status",{note:s})) openItem(id); return; }
   const a=t.dataset.act;
   if(a==="scan") return scan(null);
   if(a==="new") return editForm({kind:FORM_KINDS.includes(kindF)?kindF:"material"});
   if(a==="newfest") return festForm();
   if(a==="newgive") return editForm({kind:"giveaway"});
   if(a==="scanout"||a==="scanin") return scan(txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); openItem(r.item.id); if(r.item.kind!=="rental") return; if(a==="scanout"&&rAvail(r.item)<1) return toast("All of these are already out"); if(a==="scanin"&&rOutN(r.item)<1) return toast("None of these are checked out"); actForm(r.item.id,a==="scanout"?"checkout":"checkin"); });
-  if(a==="scanhere"){ const code=t.dataset.spot2; return scan(async txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); const it={...r.item},from=it.loc; it.loc=code; if(it.kind==="rental"&&it.status!=="Out") it.home=code; if(await saveItem(it,"move",{from,to:code})){ toast("Moved "+it.name); openSpot(code);} }); }
+  if(a==="scanhere"){ const code=t.dataset.spot2; return scan(async txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); let from;
+    if(await changeItem(r.item.id,d=>{ from=d.loc; d.loc=code; if(d.kind==="rental"&&d.status!=="Out") d.home=code; },"move",()=>({from,to:code}))){ toast("Moved "+r.item.name); openSpot(code);} }); }
+  if(a==="unrepair") return doAct(id,a);
   if(["move","checkout","checkin","repair","pull","receive","count"].includes(a)) return actForm(id,a);
   if(a==="edit") return editForm(items.get(id));
   if(a==="printlabel") return printLabel(items.get(id));
@@ -712,6 +780,8 @@ document.addEventListener("click", async e=>{
   if(a==="dllabels"){ const c=labelCodes(); if(!c.length) return toast("No labels to make"); return download("spot-labels.html",sheetHtml("Spot labels",c.map(k=>[k]))); }
   if(a==="dltags"){ const r=[...items.values()].filter(i=>i.kind==="rental"&&i.tag).sort((a,b)=>a.tag.localeCompare(b.tag)); if(!r.length) return toast("No rentals with tags yet"); return download("rental-tags.html",sheetHtml("Rental tags",r.map(i=>[i.tag,i.name]))); }
   if(a==="import") return importRows();
+  if(a==="backup") return backupAll(t);
+  if(a==="restore"){ const f=$("#restorefile"); f.value=""; return f.click(); }
   if(a==="makepack") return makePack();
   if(a==="packs"){ curPack=null; return render(); }
   if(a==="packout"){ t.disabled=true; return packOut(); }
@@ -729,20 +799,25 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Enter"&&e.target.classList.contains("row")) return e.target.click();
   if(e.key==="Enter"&&e.target.id==="q"){ const r=resolve(e.target.value); if(r&&(r.item||r.spot)){ e.preventDefault(); e.target.value=""; q=""; $("#res").innerHTML=resList(search("")); go(r.item?(r.item.tag||"item-"+r.item.id):r.spot); } }
 });
-document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.qin) return setQty(e.target.dataset.qin,e.target.value); if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
+document.addEventListener("change", e=>{ if(e.target.id==="restorefile") return restoreBackup(e.target.files[0]); if(e.target.dataset&&e.target.dataset.qin) return setQty(e.target.dataset.qin,e.target.value); if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
 document.addEventListener("input", e=>{ if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
+    if(o.loc&&!isAddr(o.loc)) return toast(badSpot(o.loc));
     if(o.tag){ for(const x of items.values()) if(up(x.tag)===o.tag&&(!prev||x.id!==prev.id)) return toast(o.tag+" is already used by "+x.name); }
-    const wantPrint=!prev&&$("#fpl")?.checked;
-    const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
-    const it={...(prev||{}),...o,id}; if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
-    if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(id); if(wantPrint) printLabel(items.get(id)); } }
+    // Open the label window now, while this still counts as a tap; phones block windows opened after a save.
+    const pw=!prev&&$("#fpl")?.checked?window.open("","_blank"):null; let saved=null;
+    if(prev){ saved=await changeItem(prev.id,d=>{ const wasOut=d.status==="Out"; Object.assign(d,o); if(d.kind==="rental"){ d.status=d.status||"In"; if(!d.home||!wasOut) d.home=d.loc; } },prev.loc!==o.loc?"move":"edit",{from:prev.loc,to:o.loc}); }
+    else { const id=o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid(), it={...o,id}; if(it.kind==="rental"){ it.status="In"; it.home=it.loc; }
+      const res=await createItem(it,"add",{to:it.loc}); if(res==="exists") toast("That tag was just added on another phone. Pick another tag."); if(res===true) saved=items.get(id); }
+    if(saved){ toast("Saved"); openItem(saved.id); if(pw) printLabel(saved,pw); } else if(pw) pw.close(); }
   if(f.id==="ffm"){ const name=$("#ffn").value.trim(); if(!name) return toast("Give the festival a name");
-    const prev=f.dataset.id?fests.get(f.dataset.id):null, lines=[...f.querySelectorAll("[data-fq]")].map(i=>({item:i.dataset.fq,qty:num(i.value),sent:false})).filter(l=>l.qty>0);
-    const fest={...(prev||{}),id:prev?prev.id:rid(),type:"festival",name,date:$("#ffd").value,lines,createdAt:prev?.createdAt||Date.now(),by:me};
-    if(await saveFest(fest)){ closeSheet(); toast("Festival saved"); } return; }
+    const prev=f.dataset.id?fests.get(f.dataset.id):null, amounts=[...f.querySelectorAll("[data-fq]:not([disabled])")].map(i=>[i.dataset.fq,num(i.value)]).filter(([,n])=>n>0), date=$("#ffd").value;
+    const merge=d=>{ d.type="festival"; d.name=name; d.date=date; const sent=(d.lines||[]).filter(l=>l.sent);
+      d.lines=[...sent,...amounts.filter(([it])=>!sent.some(l=>l.item===it)).map(([item,qty])=>({item,qty,sent:false}))]; d.done=sent.length>0&&d.lines.every(l=>l.sent); };
+    if(prev){ try{ const s=await mutate("packs",prev.id,merge); if(s){ fests.set(s.id,s); closeSheet(); render(); toast("Festival saved"); } }catch(e){ toast("Couldn't save the festival"); } return; }
+    const fest={id:rid(),createdAt:Date.now(),by:me}; merge(fest); if(await saveFest(fest)){ closeSheet(); toast("Festival saved"); } return; }
   if(f.id==="af") doAct(f.closest("[data-item]").dataset.item, f.dataset.act2);
 });
 function route(){ const h=decodeURIComponent(location.hash.slice(1)); if(h&&loaded) go(h); }
@@ -759,11 +834,14 @@ function showLogin(msg){
     const {error}=await sb.auth.signInWithPassword({email:$("#le").value.trim(),password:$("#lpw").value}); if(error) $("#lerr").textContent="That email and password didn't work."; });
 }
 let started=false;
+async function sessionLost(gone){
+  if(!gone){ const {error}=await sb.auth.refreshSession(); if(!error) return toast("Couldn't save. Try that again."); }
+  try{ sessionStorage.setItem("whmsg","Your sign-in ran out. Sign in again to keep going."); }catch(_){} location.reload(); }
 function start(u){
   if(started) return; started=true;
   me=(u.user_metadata&&(u.user_metadata.name||u.user_metadata.full_name))||String(u.email||"").split("@")[0]||"Someone";
   const w=$("#who"); w.hidden=false; w.textContent=me; w.title="Signed in as "+(u.email||me)+". Tap twice to sign out.";
-  w.onclick=async()=>{ if(!w.dataset.sure){ w.dataset.sure=1; w.textContent="Sign out?"; setTimeout(()=>{ delete w.dataset.sure; w.textContent=me; },3000); return; } await sb.auth.signOut(); location.reload(); };
+  w.onclick=async()=>{ if(!w.dataset.sure){ w.dataset.sure=1; w.textContent="Sign out?"; setTimeout(()=>{ delete w.dataset.sure; w.textContent=me; },3000); return; } signingOut=true; await sb.auth.signOut(); location.reload(); };
   db=makeStore(sb); render();
   const timer=setTimeout(()=>{ if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Still connecting…</b><br>Check your internet connection, then reload the page.</div>`; },10000);
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
@@ -776,8 +854,9 @@ function start(u){
   const cfg=window.WH_CONFIG||{};
   if(!cfg.supabaseUrl||!cfg.supabaseAnonKey||!window.supabase){ $("#main").innerHTML=`<div class="empty"><b>Almost there.</b><br>Add your Supabase address and key to config.js to connect the database.</div>`; return; }
   sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);
-  sb.auth.onAuthStateChange((ev,ses)=>{ if(ses&&ses.user) setTimeout(()=>start(ses.user),0); });
-  const {data}=await sb.auth.getSession(); if(data&&data.session) start(data.session.user); else showLogin();
+  sb.auth.onAuthStateChange((ev,ses)=>{ if(ses&&ses.user) setTimeout(()=>start(ses.user),0); else if(ev==="SIGNED_OUT"&&started&&!signingOut) setTimeout(()=>sessionLost(true),0); });
+  let msg=""; try{ msg=sessionStorage.getItem("whmsg")||""; sessionStorage.removeItem("whmsg"); }catch(_){}
+  const {data}=await sb.auth.getSession(); if(data&&data.session) start(data.session.user); else showLogin(msg);
 })();
 if("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
