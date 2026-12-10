@@ -129,14 +129,14 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 {
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/,"");
 const ZONES = {WLD:["Weld world","#d62828"],WOD:["Wood world","#8a5a2b"],CNC:["CNC world","#6a4c93"],MAT:["Raw materials","#6b7280"],BLD:["Build floor","#1d6fd8"],SML:["Small parts","#0f8b8d"],RNT:["Rentals","#f26419"],ARC:["Long-term storage","#475569"],RCV:["Receiving","#2a9d55"],OUT:["Load-out","#c99700"],GVY:["Giveaways","#d63384"]};
-const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Fabrication",part:"Small parts",box:"Ropak",misc:"Other",vinyl:"Vinyl"};
+const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Fabrication",part:"Small parts",box:"Ropak",misc:"Other",vinyl:"Vinyl",psheet:"Print sheet"};
 const MFORMS = {sheet:"Sheet goods",lumber:"Lumber",metal:"Metal stock",other:"Other"};
 const MTHICK = {sheet:['1/8"','1/4"','3/8"','1/2"','5/8"','3/4"','1"'],lumber:["1x2","1x4","1x6","1x12","2x2","2x4","2x6","2x8","2x12","4x4"],metal:['1" sq tube 16 ga','1" sq tube 11 ga','1.5" sq tube 14 ga','2" sq tube 11 ga','1" angle 1/8"','1/4" flat bar','1/2" round bar'],other:[]};
 const MSIZE = ["4' x 8'","4' x 10'","5' x 5'","5' x 10'","2' x 4'","Partial sheet"], MLEN = ["8'","10'","12'","16'","20'","24'","Offcut"];
 function matSpec(it){ if(it.kind!=="material"||!it.mform) return ""; return [MFORMS[it.mform], it.thick, it.mform==="sheet"?it.size:it.length].filter(Boolean).join(" · "); }
 const CLIENTS = ["Tito's","Verdadero","Aguasol"];
 const GUNITS = ["units","bundles","cases","boxes","kits","packs","bags","pallets"];
-const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : it.mform==="sheet" ? "sheets" : it.mform==="lumber"||it.mform==="metal" ? "pcs" : "on hand");
+const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : it.kind==="psheet" ? "sheets" : it.mform==="sheet" ? "sheets" : it.mform==="lumber"||it.mform==="metal" ? "pcs" : "on hand");
 const FORM_KINDS = ["rental","material","giveaway","build","misc","box"];
 const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F",box:"P",misc:"M"};
 /* Ropaks: an item whose loc is a Ropak's tag is inside that Ropak; the Ropak's own loc is the rack spot */
@@ -159,7 +159,7 @@ function takePhoto(id){
   inp.click();
 }
 function locHtml(it,big){ const b=boxOf(it); return b?`<span class="boxchip" data-open="${esc(b.id)}">📦 ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
-const TABS = [["limbo","Limbo"],["map","Map"],["materials","Materials"],["vinyl","Vinyl"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
+const TABS = [["limbo","Limbo"],["map","Map"],["materials","Materials"],["vinyl","Vinyl & print"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
 const ADDR = /^[A-Z]{3}(-[A-Z0-9]{1,3}){0,4}$/, TAG = /^[A-Z]{1,3}-\d{3,6}$/;
 let db=null, sb=null, me="", names={}, items=new Map(), logs=[], loaded=false;
@@ -179,7 +179,7 @@ function label(code, big){
   const nm = parts.length===4 ? ["zone","section","shelf","bin"] : parts.length===5 ? ["zone","side","section","shelf","bin"] : ["zone","spot","","",""];
   return `<span class="lab${big?" big":""}">` + parts.map((p,i)=>`<span${i===0?` style="background:${col}"`:""}>${esc(p)}${big?`<small>${nm[i]||""}</small>`:""}</span>`).join("") + `</span>`;
 }
-function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part") && it.min>0 && num(it.qty) <= num(it.min); }
+function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part"||it.kind==="psheet") && it.min>0 && num(it.qty) <= num(it.min); }
 /* rentals: it.outs = {job: count} */
 const rTot=it=>Math.max(1,num(it.qty));
 function rOuts(it){ if(it.outs&&typeof it.outs==="object") return {...it.outs}; return it.status==="Out"?{[it.job||"No job"]:rTot(it)}:{}; }
@@ -305,7 +305,7 @@ function resList(list){
   const T=up(q), spot=ADDR.test(T)&&T.length>=3 ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
   return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(i=>rowHtml(i)).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
 }
-const noHome=it=>it.kind!=="vinyl"&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
+const noHome=it=>it.kind!=="vinyl"&&it.kind!=="psheet"&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
 let limboQ="", limboK="";
 function vLimbo(){
   const all=[...items.values()].filter(noHome), qq=limboQ.trim().toLowerCase();
@@ -325,7 +325,7 @@ const vRolls=it=>Array.isArray(it.rolls)?it.rolls:[];
 const vStock=it=>vRolls(it).reduce((a,r)=>a+num(r.level),0);
 const vMin=it=>it.min!=null&&it.min!==""?num(it.min):1;
 const vLow=it=>vStock(it)<=vMin(it);
-const vLowN=()=>[...items.values()].filter(i=>i.kind==="vinyl"&&vLow(i)).length;
+const vLowN=()=>[...items.values()].filter(i=>(i.kind==="vinyl"&&vLow(i))||(i.kind==="psheet"&&isLow(i))).length;
 const vFmt=n=>{ const w=Math.floor(n+1e-9), f=Math.round((n-w)*4); return (w?w:"")+(f?["","¼","½","¾"][f]:"")||"0"; };
 let vinylQ="";
 function rollIcon(level,i,id){ const pct=Math.round(num(level)*100); return `<button type="button" class="roll" data-roll="${i}" data-vid="${esc(id)}" aria-label="Roll ${i+1}, ${VLEV.find(v=>v[0]===num(level))?.[1]||pct+"%"} left. Tap to change."><span class="rf" style="height:${pct}%"></span><b>${VLEV.find(v=>v[0]===num(level))?.[1]||pct+"%"}</b></button>`; }
@@ -338,13 +338,33 @@ function vVinyl(){
   const all=[...items.values()].filter(i=>i.kind==="vinyl"), q=vinylQ.trim().toLowerCase();
   const words=q.split(/\s+/).filter(w=>w&&!STOP.has(w)).map(stem);
   const scored=all.map(i=>{ const h=[i.name,i.use,i.keywords,i.width,i.notes].join(" ").toLowerCase(); return [words.reduce((a,w)=>a+(h.includes(w)?1:0),0),i]; });
+  const ps=[...items.values()].filter(i=>i.kind==="psheet"), psL=(q?ps.map(i=>[words.reduce((a,w)=>a+([i.name,i.use,i.keywords,i.size,i.thick].join(" ").toLowerCase().includes(w)?1:0),0),i]).filter(([s])=>s>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]):ps.sort((a,b)=>(isLow(b)-isLow(a))||a.name.localeCompare(b.name)));
   const list=(q?scored.filter(([s])=>s>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]):all.sort((a,b)=>(vLow(b)-vLow(a))||a.name.localeCompare(b.name)));
-  const low=all.filter(vLow);
-  return `<h2>Vinyl</h2><p class="muted">Rolls in stock by material. Tap a roll to update how much is left after you use it.</p>
-  ${low.length?`<div class="note bad"><b>${low.length} running low:</b> ${low.map(i=>esc(i.name)+" ("+vFmt(vStock(i))+")").join(", ")}</div>`:""}
-  <input id="vq" type="search" placeholder="What do you need it for? e.g. outdoor wrap, window, floor" value="${esc(vinylQ)}" style="margin:6px 0 10px">
+  const low=[...all.filter(vLow),...ps.filter(isLow)];
+  return `<h2>Vinyl & print</h2><p class="muted">Vinyl rolls and print sheet stock. Tap a roll to update how much is left; tap − as you use sheets.</p>
+  ${low.length?`<div class="note bad"><b>${low.length} running low:</b> ${low.map(i=>esc(i.name)+" ("+(i.kind==="vinyl"?vFmt(vStock(i)):num(i.qty)+" "+gUnit(i))+")").join(", ")}</div>`:""}
+  <input id="vq" type="search" placeholder="What do you need it for? e.g. outdoor wrap, yard sign" value="${esc(vinylQ)}" style="margin:6px 0 10px">
   <div class="acts"><button class="p" data-act="newvinyl">+ New vinyl material</button><button data-act="vinylroll">+ Got a new roll</button></div>
-  ${list.map(vinylCard).join("")||`<div class="empty">${all.length?"No vinyl matches that. Try other words, or check the description on each material.":"No vinyl yet. Tap New vinyl material and enter it the way it appears on the printer."}</div>`}`;
+  <h3>Vinyl rolls</h3>${list.map(vinylCard).join("")||`<div class="empty">${all.length?"No vinyl matches that.":"No vinyl yet. Tap New vinyl material and enter it the way it appears on the printer."}</div>`}
+  <h3>Print sheets <span class="muted small">coroplast, sintra and other print substrates</span></h3>
+  <div class="acts"><button class="p" data-act="newpsheet">+ New print sheet</button></div>
+  ${psL.map(i=>`<div class="gv">${psRow(i)}${stepper(i)}${(isLow(i)&&/^https:\/\//i.test(i.link||""))?`<div class="vact" style="padding:6px 12px"><span class="small" style="color:var(--bad);font-weight:600">Running low</span><a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order more ↗</a></div>`:""}</div>`).join("")||`<div class="empty">${ps.length?"No print sheets match that.":"No print sheets yet. Add coroplast, sintra and the like."}</div>`}`;
+}
+function psRow(it){ const sub=[it.thick,it.size,it.use].filter(Boolean).map(esc).join(" · ");
+  return `<div class="row" tabindex="0" data-psopen="${esc(it.id)}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${sub}</div></div><div style="text-align:right">${badge(it)}</div></div>`; }
+function psForm(it){ it=it||{kind:"psheet"}; const isNew=!it.id;
+  openSheet(`<div class="shead"><h2>${isNew?"New print sheet":"Edit print sheet"}</h2>${X}</div><form id="psf">
+  ${fld("pn2","Name",it.name,"",'placeholder="e.g. Coroplast white, Sintra 3mm"')}
+  <div class="grid2">${fld("pt2","Thickness",it.thick,"",'placeholder="4mm"')}${fld("pz2","Sheet size",it.size,"",'placeholder="4×8"')}</div>
+  <div><label for="pu2">What we use it for</label><textarea id="pu2" rows="2" placeholder="e.g. yard signs, directional signs, outdoor">${esc(it.use||"")}</textarea></div>
+  <div class="grid2">${fld("pq2","Sheets on hand",it.qty??"","number",'inputmode="numeric" min="0"')}${fld("pm2","Alert me at (sheets)",it.min??5,"number",'inputmode="numeric" min="0"')}</div>
+  ${fld("pl2","Link to order more",it.link,"",'inputmode="url" autocapitalize="off" placeholder="https://…"')}
+  ${fld("pk2","Other search words",it.keywords,"",'placeholder="e.g. corrugated, pvc, foam board"')}
+  <div class="acts"><button class="p" type="submit">Save</button>${isNew?"":`<button type="button" class="g" data-vdel="${esc(it.id)}">Delete</button>`}</div></form>`);
+  $("#psf").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("pn2")) return toast("Enter the name");
+    let link=v("pl2"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
+    const o={...it,kind:"psheet",name:v("pn2"),thick:v("pt2"),size:v("pz2"),use:v("pu2"),qty:num(v("pq2")),min:v("pm2")===""?null:num(v("pm2")),unit:"sheets",link,keywords:v("pk2"),id:it.id||rid()};
+    if(await saveItem(o,isNew?"add":"edit",{to:"Print sheets"})){ toast("Saved"); closeSheet(); setView("vinyl"); } };
 }
 function vinylForm(it){ it=it||{kind:"vinyl",rolls:[]}; const isNew=!it.id;
   openSheet(`<div class="shead"><h2>${isNew?"New vinyl material":"Edit vinyl"}</h2>${X}</div><form id="vf">
@@ -664,7 +684,7 @@ function openSheet(html){ sheet=true; $("#ov").innerHTML=`<div class="veil" data
 function closeSheet(){ sheet=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
 const X=`<button class="g" data-close="1" aria-label="Close">Close</button>`;
 function openItem(id){
-  const it=items.get(id); if(!it) return toast("Item not found"); if(it.kind==="vinyl") return vinylForm(it);
+  const it=items.get(id); if(!it) return toast("Item not found"); if(it.kind==="vinyl") return vinylForm(it); if(it.kind==="psheet") return psForm(it);
   const hist=logs.filter(l=>l.item===id).slice(0,6);
   let acts=`<button class="p" data-act="move">Move</button>`;
   if(it.kind==="rental") acts = `${rAvail(it)>0?`<button class="p" data-act="checkout">Check out to job</button>`:""}${rOutN(it)>0?`<button class="${rAvail(it)>0?"":"p"}" data-act="checkin">Check in</button>`:""}<button data-act="move">Move</button>${it.status==="Repair"?`<button data-act="checkin">Back from repair</button>`:""}`;
@@ -827,6 +847,7 @@ document.addEventListener("click", async e=>{
   const qp=e.target.closest("[data-qp]"); if(qp){ const i=$("#a4"), mx=num(i.max)||1; i.value=qp.dataset.qp==="all"?mx:Math.min(mx,Math.max(1,num(i.value)+ +qp.dataset.qp)); return; }
   const rl=e.target.closest("[data-roll]"); if(rl) return rollPick(rl.dataset.vid,+rl.dataset.roll);
   const va=e.target.closest("[data-vadd]"); if(va) return addRoll(va.dataset.vadd);
+  const pso=e.target.closest("[data-psopen]"); if(pso) return psForm(items.get(pso.dataset.psopen));
   const vo=e.target.closest("[data-vopen]"); if(vo) return vinylForm(items.get(vo.dataset.vopen));
   const vd=e.target.closest("[data-vdel]"); if(vd){ if(!vd.dataset.sure){ vd.dataset.sure=1; vd.textContent="Tap again to delete"; return; } const it=items.get(vd.dataset.vdel); await delItem(it); closeSheet(); return; }
   const ph=e.target.closest("[data-photo]"); if(ph) return takePhoto(ph.dataset.photo);
@@ -876,6 +897,7 @@ document.addEventListener("click", async e=>{
   if(["move","checkout","checkin","repair","pull","receive","count"].includes(a)) return actForm(id,a);
   if(a==="edit") return editForm(items.get(id));
   if(a==="newvinyl") return vinylForm();
+  if(a==="newpsheet") return psForm();
   if(a==="vinylroll") return rollWhich();
   if(a==="whatsin") return scan(txt=>{ const r=resolve(txt); if(!r) return toast("Couldn't read that code");
     if(r.spot) return openSpot(r.spot); if(r.item) return r.item.kind==="box"||!spotOf(r.item)?openItem(r.item.id):openSpot(spotOf(r.item)); toast("That code isn't a spot label"); });
