@@ -96,6 +96,10 @@ button.small{min-height:32px;padding:0 6px;font-size:14px}
 .step button{min-width:48px;padding:0 10px;font-size:18px}.step .qv{flex:1;display:flex;align-items:center;gap:6px;margin:0;color:var(--ink)}
 .step input{text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px;padding:4px}.step .qv span{font-size:14px;color:var(--mut);white-space:nowrap}
 .step.big{border:1px solid var(--line);border-radius:12px;margin:12px 0}.step.big input{font-size:30px;min-height:54px}.step.big button{min-height:54px;font-size:20px}
+.fest{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--bg)}.fest.done{opacity:.7}.fest .nm{font:700 22px/1.1 "Barlow Condensed",sans-serif}.fest .sub{font-size:14px;color:var(--mut)}
+.fh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ft{width:100%;border-collapse:collapse;margin-top:8px}.ft td{padding:8px 0;border-top:1px solid var(--line);vertical-align:top}.ft .r{text-align:right;white-space:nowrap}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.frow input{text-align:center;font-weight:700}
+h3.sm{font-size:18px;margin:14px 0 6px}details{margin-top:18px}summary{cursor:pointer;padding:8px 0}
 @media(max-width:420px){.step button{min-width:40px;padding:0 6px}.step .qv span{font-size:12px}}
 @media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.bar h1{padding:0 70px}h2{font-size:28px}}
 </style>
@@ -270,13 +274,43 @@ function vRentals(){
   ${rep.length?`<h3>In repair</h3>${rep.map(rowHtml).join("")}`:""}
   <h3>All rentals</h3>${r.length?r.sort((a,b)=>String(a.tag).localeCompare(b.tag)).map(rowHtml).join(""):`<div class="empty">No rentals yet. Add one with its R- tag.</div>`}`;
 }
+function planned(itemId){ let n=0; for(const f of fests.values()) for(const l of f.lines||[]) if(l.item===itemId&&!l.sent) n+=num(l.qty); return n; }
 function vGive(){
   const g=[...items.values()].filter(i=>i.kind==="giveaway"), low=g.filter(isLow), cl={};
   g.forEach(i=>(cl[i.client||"No client"] ||= []).push(i));
-  return `<h2>Giveaways</h2><p class="muted">Stored on pallets. Tap − or + to change a count, or type the number. Every change is logged with who made it.</p>
-  ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc(i.client+" · "+(i.campaign||i.name))).join(", ")}</div>`:""}
-  ${Object.keys(cl).sort().map(c=>`<h3>${esc(c)}</h3>${cl[c].sort((a,b)=>String(a.campaign||a.name).localeCompare(b.campaign||b.name)).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}</div>`).join("")}`).join("") || `<div class="empty">No giveaway campaigns yet. Add one as a Giveaway item.</div>`}
-  <div class="acts"><button class="p" data-act="newgive">+ New campaign</button></div>`;
+  const fs=[...fests.values()].sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999")));
+  const open=fs.filter(f=>!f.done), past=fs.filter(f=>f.done);
+  const short=g.filter(i=>planned(i.id)>num(i.qty));
+  const fcard=f=>{ const L=(f.lines||[]).filter(l=>num(l.qty)>0), tot={};
+    return `<div class="fest${f.done?" done":""}"><div class="fh"><div><div class="nm">${esc(f.name)}</div><div class="sub">${f.date?esc(new Date(f.date+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"})):"No date yet"}${f.done?" · sent":""}</div></div>
+    ${f.done?"":`<button class="small" data-fest="${esc(f.id)}" data-fa="edit">Edit amounts</button>`}</div>
+    ${L.length?`<table class="ft"><tbody>${L.map(l=>{ const it=items.get(l.item); if(!it) return ""; const over=!f.done&&planned(it.id)>num(it.qty);
+      return `<tr><td><b>${esc(it.name)}</b><div class="small muted">${esc(it.client||"")}</div></td><td class="r"><b>${esc(l.qty)}</b> ${esc(gUnit(it))}${over?`<div class="small" style="color:var(--bad)">only ${esc(it.qty)} on hand</div>`:""}</td></tr>`; }).join("")}</tbody></table>`:`<p class="small muted">No items yet. Tap Edit amounts.</p>`}
+    ${f.done?"":`<div class="acts"><button class="p" data-fest="${esc(f.id)}" data-fa="send">Mark as sent</button><button class="g" data-fest="${esc(f.id)}" data-fa="del">Delete</button></div>`}</div>`; };
+  return `<h2>Giveaways</h2><p class="muted">Plan how many of each item go out to each festival. Marking a festival as sent takes those amounts out of stock.</p>
+  ${short.length?`<div class="note"><b>Not enough stock</b> for what's planned: ${short.map(i=>esc(i.name)+" (need "+planned(i.id)+", have "+num(i.qty)+")").join(", ")}</div>`:""}
+  <div class="acts"><button class="p" data-act="newfest">+ New festival</button><button data-act="newgive">+ New giveaway item</button></div>
+  <h3>Festivals</h3>${open.map(fcard).join("")||`<div class="empty">No festivals planned yet. Tap New festival.</div>`}
+  <h3>Stock on pallets</h3><p class="small muted">Tap − or + to change a count, or type the number.</p>
+  ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc((i.client?i.client+" · ":"")+i.name)).join(", ")}</div>`:""}
+  ${Object.keys(cl).sort().map(c=>`<h3 class="sm">${esc(c)}</h3>${cl[c].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}${planned(i.id)?`<div class="small muted" style="padding:4px 12px">${planned(i.id)} ${esc(gUnit(i))} planned for festivals</div>`:""}</div>`).join("")}`).join("") || `<div class="empty">No giveaway items yet.</div>`}
+  ${past.length?`<details><summary class="small">Past festivals (${past.length})</summary>${past.map(fcard).join("")}</details>`:""}`;
+}
+function festForm(f){
+  f=f||{lines:[]}; const g=[...items.values()].filter(i=>i.kind==="giveaway").sort((a,b)=>String(a.client).localeCompare(b.client)||a.name.localeCompare(b.name));
+  const q=id=>{ const l=(f.lines||[]).find(l=>l.item===id); return l?l.qty:""; };
+  openSheet(`<div class="shead"><h2>${f.id?"Edit festival":"New festival"}</h2>${X}</div><form id="ffm" data-id="${esc(f.id||"")}">
+  <div class="grid2">${fld("ffn","Festival name",f.name,"",'required placeholder="ACL Weekend 1"')}${fld("ffd","Date",f.date,"date")}</div>
+  <h3 class="sm">How many of each go out?</h3>
+  ${g.length?g.map(i=>`<div class="frow"><div><b>${esc(i.name)}</b><div class="small muted">${esc(i.client||"")} · ${esc(num(i.qty))} ${esc(gUnit(i))} on hand</div></div><input type="number" min="0" inputmode="numeric" data-fq="${esc(i.id)}" value="${esc(q(i.id))}" placeholder="0" aria-label="${esc(i.name)} amount"></div>`).join(""):`<p class="muted">Add giveaway items first.</p>`}
+  <div class="acts"><button class="p" type="submit">Save festival</button></div></form>`);
+}
+async function saveFest(f){ try{ await db.collection("packs").doc(f.id).set(JSON.parse(JSON.stringify({...f,id:undefined}))); fests.set(f.id,f); render(); return true; }catch(e){ toast("Couldn't save the festival"); return false; } }
+async function sendFest(id){
+  const f=fests.get(id); let n=0;
+  for(const l of f.lines||[]){ if(l.sent||!num(l.qty)) continue; const it=items.get(l.item); if(!it) continue;
+    const c={...it,qty:Math.max(0,num(it.qty)-num(l.qty))}; if(await saveItem(c,"pull",{qty:num(l.qty),note:f.name})){ l.sent=true; n++; } await new Promise(r=>setTimeout(r,150)); }
+  f.done=(f.lines||[]).every(l=>l.sent||!num(l.qty)); await saveFest({...f}); toast(`Sent ${n} item${n===1?"":"s"} to ${f.name}`);
 }
 const pendQ={}, pendT={};
 function stepper(it,big){ const q=num(it.qty)+(pendQ[it.id]||0);
@@ -348,13 +382,13 @@ function vGuide(){
   <p class="small">Floor spots are shorter: build bays are BLD-1, BLD-2, staging lanes are OUT-1, OUT-2, the east wall pallets are RCV-1 to RCV-6, and the giveaway pallets are GVY-1 to GVY-3.</p>
   <h3>Zones</h3>${Object.entries(ZONES).map(([k,v])=>`<div class="log"><span class="sw" style="background:${v[1]}"></span><b>${k}</b> · ${esc(v[0])}<div class="small muted">${esc(ZDESC[k]||"")}</div></div>`).join("")}
   <h3>Habits that keep it accurate</h3><ul><li>Nothing gets put away without an address, and it's recorded here when it is.</li><li>Rentals get checked out to a job at load-out and checked in at the returns bay.</li><li>Every giveaway pull is logged here. Ambassadors don't pull on their own; a staff member pulls and logs it.</li><li>Count the giveaway cage every Friday and fix any counts that drifted.</li><li>Once a month, walk one zone and check the shelves against this app.</li><li>One person owns the inventory and fixes anything that drifts.</li></ul>
-  <h3>Item tags</h3><p>Rentals get a permanent asset tag like R-0001. Builds use the job number. Giveaways use the client and campaign. Materials and small parts are tracked by what they are, with keywords people would actually type, like “zip ties, cable ties, black”.</p>`;
+  <h3>Item tags</h3><p>Rentals get a permanent asset tag like R-0001. Builds use the job number. Giveaways are tracked by client, and each festival lists how many of each go out. Materials and small parts are tracked by what they are, with keywords people would actually type, like “zip ties, cable ties, black”.</p>`;
 }
 const ZDESC={WLD:"Northwest corner. Welding and metal fab. No wood or cardboard on the rack beside it.",WOD:"North wall, centre. Saws and wood fab.",CNC:"West wall. CNC router.",MAT:"Racks beside each shop: metal by weld, lumber by wood, sheet goods by CNC.",BLD:"Open floor south of the shop. Taped bays for builds in progress.",SML:"Rack row 1, nearest the shop. Hardware, consumables and tools.",RNT:"Rack rows 2 and 3. Rental inventory, one bin per item type where possible.",ARC:"West wall rack south of CNC. Past-show pieces and seasonal items.",RCV:"East wall by the north doors. Today's deliveries only.",OUT:"East wall by the south doors. Jobs staged by truck; returns checked in here.",GVY:"Locked cage by the offices. Giveaways by client campaign."};
 
 
 /* ---------- packing lists ---------- */
-let packs=new Map(), curPack=null;
+let packs=new Map(), fests=new Map(), curPack=null;
 const ORDER=["RCV","MAT","WLD","WOD","CNC","SML","RNT","ARC","BLD","GVY","OUT"];
 const walkKey=c=>{ c=up(c); const i=ORDER.indexOf(c.split("-")[0]); return String(i<0?99:i).padStart(2,"0")+c; };
 const STOP=new Set(["the","a","an","of","for","and","with","to","x","pcs","pc","ea","each","qty"]);
@@ -505,7 +539,7 @@ function editForm(it){
   <label for="fk">What kind of item is it?</label><select id="fk">${kinds.map(a=>`<option value="${a}" ${a===k?"selected":""}>${KINDS[a]}</option>`).join("")}</select>
   ${k==="giveaway"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||CLIENTS[0], isOther=cur&&!known.includes(cur);
     return `<div class="grid2"><div><label for="fc">Client</label><select id="fc">${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${isOther?"selected":""}>Other client…</option></select>
-    <input id="fco" placeholder="Client name" value="${isOther?esc(cur):""}" style="margin-top:6px" ${isOther?"":"hidden"}></div>`+fld("fg","Campaign",it.campaign,"",'placeholder="Winter tour, SXSW 2027…"')+`</div>`; })():""}
+    <input id="fco" placeholder="Client name" value="${isOther?esc(cur):""}" style="margin-top:6px" ${isOther?"":"hidden"}></div>`+`</div>`; })():""}
   ${k==="material"?`${fld("fn","Material name",it.name,"",'required placeholder="Baltic birch plywood, MDF, pine, steel square tube…"')}
   <div class="grid2"><div><label for="fmf">What form is it?</label><select id="fmf">${Object.entries(MFORMS).map(([a,b])=>`<option value="${a}" ${a===(it.mform||"sheet")?"selected":""}>${b}</option>`).join("")}</select></div>
   ${(()=>{ const mf=it.mform||"sheet"; const dl=(id,arr)=>`<datalist id="${id}">${arr.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`;
@@ -578,6 +612,10 @@ document.addEventListener("click", async e=>{
   const q=e.target.closest("[data-q]"); if(q){ return bumpQty(q.closest("[data-sid]").dataset.sid, +q.dataset.q); }
   const pl=e.target.closest("[data-pallet]"); if(pl){ const el=$("#fl"); el.value=pl.dataset.pallet; el.dispatchEvent(new Event("input",{bubbles:true})); document.querySelectorAll("[data-pallet]").forEach(b=>b.classList.toggle("on",b===pl)); return; }
   if(e.target.closest(".step")) return;
+  const fb=e.target.closest("[data-fa]"); if(fb){ const id=fb.dataset.fest, fa=fb.dataset.fa;
+    if(fa==="edit") return festForm(fests.get(id));
+    if(fa==="send"){ if(!fb.dataset.sure){ fb.dataset.sure=1; fb.textContent="Tap again: take these out of stock"; return; } fb.disabled=true; return sendFest(id); }
+    if(fa==="del"){ if(!fb.dataset.sure){ fb.dataset.sure=1; fb.textContent="Tap again to delete"; return; } try{ await db.collection("packs").doc(id).delete(); fests.delete(id); render(); }catch(_){ toast("Couldn't delete"); } return; } }
   const t=e.target.closest("[data-pack],[data-tick],[data-repick],[data-pickit],[data-tab],[data-open],[data-spot],[data-kind],[data-act],[data-close],[data-newat],[data-scanto],[data-status],[data-cancel]"); if(!t) return;
   if(t.dataset.close && e.target!==t && !e.target.closest("button[data-close]")) return;
   if(t.dataset.tab){ e.preventDefault(); if(t.dataset.tab==="pack") curPack=null; setView(t.dataset.tab); if(t.dataset.tab==="find") $("#q")?.focus(); return; }
@@ -597,6 +635,7 @@ document.addEventListener("click", async e=>{
   const a=t.dataset.act;
   if(a==="scan") return scan(null);
   if(a==="new") return editForm({kind:FORM_KINDS.includes(kindF)?kindF:"material"});
+  if(a==="newfest") return festForm();
   if(a==="newgive") return editForm({kind:"giveaway"});
   if(a==="scanout"||a==="scanin") return scan(txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); openItem(r.item.id); actForm(r.item.id,a==="scanout"?"checkout":"checkin"); });
   if(a==="scanhere"){ const code=t.dataset.spot2; return scan(async txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); const it={...r.item},from=it.loc; it.loc=code; if(it.kind==="rental"&&it.status!=="Out") it.home=code; if(await saveItem(it,"move",{from,to:code})){ toast("Moved "+it.name); openSpot(code);} }); }
@@ -634,6 +673,10 @@ document.addEventListener("submit", async e=>{
     const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
     const it={...(prev||{}),...o,id}; if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
     if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(id); if(wantPrint) printLabel(items.get(id)); } }
+  if(f.id==="ffm"){ const name=$("#ffn").value.trim(); if(!name) return toast("Give the festival a name");
+    const prev=f.dataset.id?fests.get(f.dataset.id):null, lines=[...f.querySelectorAll("[data-fq]")].map(i=>({item:i.dataset.fq,qty:num(i.value),sent:false})).filter(l=>l.qty>0);
+    const fest={...(prev||{}),id:prev?prev.id:rid(),type:"festival",name,date:$("#ffd").value,lines,createdAt:prev?.createdAt||Date.now(),by:me};
+    if(await saveFest(fest)){ closeSheet(); toast("Festival saved"); } return; }
   if(f.id==="af") doAct(f.closest("[data-item]").dataset.item, f.dataset.act2);
 });
 function route(){ const h=decodeURIComponent(location.hash.slice(1)); if(h&&loaded) go(h); }
@@ -660,7 +703,7 @@ function start(u){
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
     if(!sheet) render(); if(first) route(); },
     err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
-  db.collection("packs").onSnapshot(s=>{ packs=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); if(view==="pack"&&!sheet) render(); },()=>{});
+  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>p.type!=="festival").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((view==="pack"||view==="giveaways")&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
 }
 (async()=>{
