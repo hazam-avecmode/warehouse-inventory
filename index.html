@@ -53,7 +53,7 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .big small{font:500 11px Barlow,sans-serif;opacity:.7;padding:4px 0 6px}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
 .tag.out{background:var(--acc);color:#fff;border-color:var(--acc)}.tag.low,.tag.rep{background:var(--bad);color:#fff;border-color:var(--bad)}.tag.in{color:var(--ok)}
-.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.repnote{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;margin:-4px 0 12px;border-left:4px solid var(--bad);background:var(--card);border-radius:0 10px 10px 0}.repnote button{min-height:40px;padding:0 14px}.qp{margin:4px 0 10px}.qp .rstep{gap:6px;margin-top:4px}.qp input{width:80px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px}.qp [data-qp="all"]{font-size:14px;min-width:0;padding:0 12px}.rstep button{min-width:48px;min-height:44px;font-size:20px}.rstep .qty{min-width:28px;text-align:center}
+.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.lim{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.lim .row{flex:1;margin:0}.lim>button{flex:none;padding:0 14px}#tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;text-align:center}.repnote{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;margin:-4px 0 12px;border-left:4px solid var(--bad);background:var(--card);border-radius:0 10px 10px 0}.repnote button{min-height:40px;padding:0 14px}.qp{margin:4px 0 10px}.qp .rstep{gap:6px;margin-top:4px}.qp input{width:80px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px}.qp [data-qp="all"]{font-size:14px;min-width:0;padding:0 12px}.rstep button{min-width:48px;min-height:44px;font-size:20px}.rstep .qty{min-width:28px;text-align:center}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 16px}
 .stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.stat b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}.stat span{font-size:14px;color:var(--mut)}
 .muted{color:var(--mut)}.small{font-size:14px}.empty{padding:28px 16px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:12px}
@@ -135,7 +135,7 @@ const GUNITS = ["units","bundles","cases","boxes","kits","packs","bags","pallets
 const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : it.mform==="sheet" ? "sheets" : it.mform==="lumber"||it.mform==="metal" ? "pcs" : "on hand");
 const FORM_KINDS = ["rental","material","giveaway","build"];
 const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F"};
-const TABS = [["map","Map"],["materials","Materials"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
+const TABS = [["limbo","Limbo"],["map","Map"],["materials","Materials"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
 const ADDR = /^[A-Z]{3}(-[A-Z0-9]{1,3}){0,4}$/, TAG = /^[A-Z]{1,3}-\d{3,6}$/;
 let db=null, sb=null, me="", names={}, items=new Map(), logs=[], loaded=false;
@@ -262,10 +262,10 @@ async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(
 function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){
   $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button>`;
-  $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}</a>`).join("");
+  const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}</a>`).join("");
   const m=$("#main");
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
-  m.innerHTML = ({find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
+  m.innerHTML = ({limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
   if(view==="setup") previewLabels();
 }
@@ -279,6 +279,20 @@ function resList(list){
   if(!items.size) return `<div class="empty"><b>No items yet.</b><br>Add your first item, or paste a list in Setup.</div>`;
   const T=up(q), spot=ADDR.test(T)&&T.length>=3 ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
   return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(rowHtml).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
+}
+const noHome=it=>!up(it.loc||"");
+let limboQ="", limboK="";
+function vLimbo(){
+  const all=[...items.values()].filter(noHome), qq=limboQ.trim().toLowerCase();
+  const l=all.filter(i=>(!limboK||i.kind===limboK)&&(!qq||qq.split(/\s+/).every(w=>hay(i).includes(w)))), g={};
+  l.forEach(i=>(g[KINDS[i.kind]||"Other"] ||= []).push(i));
+  const kinds=[...new Set(all.map(i=>i.kind))];
+  return `<h2>Limbo <span class="muted small">${all.length} item${all.length===1?"":"s"} without a spot</span></h2>
+  <p class="muted">Everything here is in the app but doesn't have a rack spot yet. Tap <b>Put away</b>, then pick or scan the spot. It leaves this list as soon as it has one.</p>
+  ${all.length?`<input id="lq" type="search" placeholder="Filter, e.g. stools or 1st bay" value="${esc(limboQ)}" style="margin:6px 0 8px">
+  <div class="chips">${[["","All"],...kinds.map(k=>[k,KINDS[k]||k])].map(([k,n])=>`<button class="chip${limboK===k?" on":""}" data-lk="${k}">${esc(n)} ${k?all.filter(i=>i.kind===k).length:all.length}</button>`).join("")}</div>`:""}
+  ${Object.keys(g).sort().map(k=>`<h3>${esc(k)} <span class="muted small">${g[k].length}</span></h3>${g[k].sort((a,b)=>String(a.tag||a.name).localeCompare(String(b.tag||b.name))).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-putaway="${esc(i.id)}">Put away</button></div>`).join("")}`).join("")
+   || `<div class="empty">${all.length?"Nothing matches that filter.":items.size<20?`Nothing here yet. To bring in the spreadsheet, go to <a href="#" data-tab="setup">Setup</a> and use “Add many items at once”. Imported items land here until they get a spot.`:"Nothing in limbo. Every item has a spot."}</div>`}`;
 }
 function vMat(){
   const m=[...items.values()].filter(i=>i.kind==="material"||i.kind==="part"), low=m.filter(isLow), z={};
@@ -362,6 +376,7 @@ function vSetup(){
   <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-1&#10;OUT-1&#10;RCV-1"></textarea></div></div>
   <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
+  <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;margin:4px 0 8px">Choose a CSV file…<input type="file" id="impf" accept=".csv,text/csv,text/plain" hidden></label>
   <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-C-2-L,lighting uplight wash"></textarea>
   <div class="acts"><button class="p" data-act="import">Import rows</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
   ${[...items.values()].some(i=>i.sample)?`<h3>Sample data</h3><p class="small muted">The app started with a few example items so you can try it.</p><div class="acts"><button data-act="clearsamples">Remove sample items</button></div>`:""}`;
@@ -675,6 +690,8 @@ document.addEventListener("click", async e=>{
     if(+rb.dataset.rep<0&&(it.repairs||[]).length){ const rs=it.repairs.map(r=>({...r})); rs[0].n=num(rs[0].n||1)-1; if(rs[0].n<1) rs.shift(); it.repairs=rs; }
     it.broken=b; rb.disabled=true; if(await saveItem(it,"broken",{n:b})) openItem(it.id); return; }
   const qp=e.target.closest("[data-qp]"); if(qp){ const i=$("#a4"), mx=num(i.max)||1; i.value=qp.dataset.qp==="all"?mx:Math.min(mx,Math.max(1,num(i.value)+ +qp.dataset.qp)); return; }
+  const pa=e.target.closest("[data-putaway]"); if(pa){ openItem(pa.dataset.putaway); actForm(pa.dataset.putaway,"move"); return; }
+  const lk=e.target.closest("[data-lk]"); if(lk){ limboK=lk.dataset.lk; render(); return; }
   const q=e.target.closest("[data-q]"); if(q){ return bumpQty(q.closest("[data-sid]").dataset.sid, +q.dataset.q); }
   const pl=e.target.closest("[data-pallet]"); if(pl){ const el=$("#fl"); el.value=pl.dataset.pallet; el.dispatchEvent(new Event("input",{bubbles:true})); document.querySelectorAll("[data-pallet]").forEach(b=>b.classList.toggle("on",b===pl)); return; }
   if(e.target.closest(".step")) return;
@@ -730,7 +747,8 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Enter"&&e.target.id==="q"){ const r=resolve(e.target.value); if(r&&(r.item||r.spot)){ e.preventDefault(); e.target.value=""; q=""; $("#res").innerHTML=resList(search("")); go(r.item?(r.item.tag||"item-"+r.item.id):r.spot); } }
 });
 document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.qin) return setQty(e.target.dataset.qin,e.target.value); if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
-document.addEventListener("input", e=>{ if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
+document.addEventListener("change", async e=>{ if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
+document.addEventListener("input", e=>{ if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
