@@ -676,7 +676,7 @@ function vSetup(){
   <div><label for="lb">Sections</label><input id="lb" value="A-K"></div>
   <div><label for="ll">Shelves</label><input id="ll" value="1-3"></div><div><label for="lp">Bins</label><input id="lp" value="L M R"></div>
   <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-1&#10;OUT-1&#10;RCV-1"></textarea></div></div>
-  <div><label for="lfmt">Label printer</label><select id="lfmt"><option value="sheet">Regular labels or paper (3 × 2 in, letter sheets)</option><option value="vc500">Brother VC-500W (50 mm tape)</option></select></div>
+  <div><label for="lfmt">Label printer</label><select id="lfmt"><option value="sheet">Regular labels or paper (3 × 2 in, letter sheets)</option><option value="vc500">Brother VC-500W (50 mm tape)</option><option value="sq2">2 × 2 in square labels</option></select></div>
   <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
   <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;margin:4px 0 8px">Choose a CSV file…<input type="file" id="impf" accept=".csv,text/csv,text/plain" hidden></label>
@@ -835,7 +835,15 @@ function tapeHtml(title, entries){
 p{font-size:12px;padding:8px}@media print{p{display:none}}</style></head><body><p>Brother VC-500W: choose the 50 mm tape and print at 100% scale. Each label is 50 × 25 mm.</p>`+
   entries.map(([k,sub])=>{ const z=ZONES[k.split("-")[0]]; return `<div class="l" style="--c:${z?z[1]:"#222"}">${qrSvg(APP_URL+"#"+k)}<div><div class="t">${esc(k)}</div><div class="s">${esc(sub||(z?z[0]:""))}</div></div></div>`; }).join("")+`</body></html>`;
 }
-function sheetHtml(title, entries){ if(lfmt()==="vc500") return tapeHtml(title,entries);
+function sqHtml(title, entries){
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+@page{size:2in 2in;margin:0}*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0}
+.l{width:2in;height:2in;border-top:.15in solid var(--c);padding:.06in .1in;display:flex;flex-direction:column;align-items:center;break-after:page;overflow:hidden;text-align:center}
+.l svg{width:1.3in;height:1.3in;flex:none}.t{font:bold 17pt/1.05 "Arial Narrow",Arial,sans-serif;margin-top:.04in;word-break:break-all}.s{font-size:7.5pt;color:#333;margin-top:1px}
+p{font-size:12px;padding:8px}@media print{p{display:none}}</style></head><body><p>2 × 2 inch labels: print at 100% scale with the 2 × 2 in paper size.</p>`+
+  entries.map(([k,sub])=>{ const z=ZONES[k.split("-")[0]]; return `<div class="l" style="--c:${z?z[1]:"#222"}">${qrSvg(APP_URL+"#"+k)}<div class="t">${esc(k)}</div><div class="s">${esc(sub||(z?z[0]:""))}</div></div>`; }).join("")+`</body></html>`;
+}
+function sheetHtml(title, entries){ if(lfmt()==="vc500") return tapeHtml(title,entries); if(lfmt()==="sq2") return sqHtml(title,entries);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page{size:letter;margin:.4in}body{font-family:Arial,sans-serif;margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:.12in}
 .l{border:1px solid #999;border-left:.22in solid var(--c);height:1.25in;display:flex;align-items:center;gap:.1in;padding:.08in;break-inside:avoid}
@@ -965,11 +973,15 @@ function readForm(base){
 }
 function barcodeSvg(text){ if(!window.JsBarcode) return ""; try{ const n=document.createElementNS("http://www.w3.org/2000/svg","svg"); JsBarcode(n,text,{format:"CODE128",displayValue:false,margin:0,height:60,width:2}); return n.outerHTML; }catch(_){ return ""; } }
 async function labelPng(it){
-  const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], col=z?z[1]:"#14212e", W=600, H=400;
+  const sq=lfmt()==="sq2", tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], col=z?z[1]:"#14212e", W=600, H=sq?600:400;
   const fit=(svg,x,y,w,h)=>svg.replace(/<svg\b([^>]*)>/,(m,a)=>`<svg${a.replace(/\s(width|height|x|y|preserveAspectRatio)="[^"]*"/g,"")} x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none">`);
   const qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id)), bc=barcodeSvg(tag);
   const nm=String(it.name||""), l1=nm.slice(0,24), l2=nm.length>24?nm.slice(24,46)+(nm.length>46?"…":""):"";
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect width="36" height="${H}" fill="${col}"/>
+  const svg=sq?`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect width="${W}" height="30" fill="${col}"/>
+  <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="30" y="70" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
+  <text x="30" y="110" font-size="32" font-weight="700">${esc(l1)}</text>${l2?`<text x="30" y="146" font-size="32" font-weight="700">${esc(l2)}</text>`:""}
+  <text x="320" y="260" font-size="52" font-weight="700"${tag.length>9?` textLength="250" lengthAdjust="spacingAndGlyphs"`:""}>${esc(tag)}</text><text x="320" y="306" font-size="22">Home: ${esc(it.loc||"not set")}</text></g>
+  ${qr?fit(qr,30,165,270,270):""}${bc?fit(bc,30,460,540,115):""}</svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect width="36" height="${H}" fill="${col}"/>
   <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="56" y="44" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
   <text x="56" y="86" font-size="32" font-weight="700">${esc(l1)}</text>${l2?`<text x="56" y="122" font-size="32" font-weight="700">${esc(l2)}</text>`:""}
   <text x="56" y="196" font-size="62" font-weight="700">${esc(tag)}</text><text x="56" y="384" font-size="22">Home spot: ${esc(it.loc||"not set")}</text></g>
@@ -986,6 +998,19 @@ async function saveLabelImage(it){
 }
 function printLabel(it){
   const tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], bc=barcodeSvg(tag), qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
+  if(lfmt()==="sq2"){ const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
+@page{size:2in 2in;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
+.l{width:2in;height:2in;padding:.06in .1in;border-top:.1in solid ${z?z[1]:"#14212e"};display:flex;flex-direction:column;overflow:hidden}
+.b{font-size:6pt;letter-spacing:.06em;color:#555;text-transform:uppercase;white-space:nowrap;overflow:hidden}.n{font-size:9pt;font-weight:bold;line-height:1.1;max-height:2.2em;overflow:hidden;margin:1px 0 2px}
+.m{display:flex;gap:.08in;align-items:center}.q svg{width:.92in;height:.92in;display:block}.t{font:bold 15pt/1.05 "Arial Narrow",Arial,sans-serif;word-break:break-all}.s{font-size:6.5pt;color:#222;margin-top:3px}
+.bc{margin-top:auto}.bc svg{width:100%;height:.3in;display:block}
+.tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body>
+<div class="tip">Print at 100% scale with the 2 × 2 in paper size.</div>
+<div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="n">${esc(it.name)}</div>
+<div class="m"><div class="q">${qr}</div><div><div class="t">${esc(tag)}</div><div class="s">Home: <b>${esc(it.loc||"not set")}</b></div></div></div>
+<div class="bc">${bc.replace(/<svg\b/,'<svg preserveAspectRatio="none"')}</div></div>
+<script>setTimeout(()=>print(),400)<\/script></body></html>`;
+    const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close(); return; }
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
 ${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in 2in;margin:0}"}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
 .l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1fr .8in;grid-template-rows:auto auto 1fr auto;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
