@@ -374,10 +374,30 @@ function vMap(){
   <div class="mapwrap">${mapSvg("")}<div class="zlist">${zs.map(([k,v])=>`<button class="row zrow" data-spot="${k}"><div><div class="nm"><span class="sw" style="background:${v[1]}"></span>${k} · ${esc(v[0])}</div></div><span class="tag">${countIn(k)}</span></button>`).join("")}</div></div>
   <p class="small muted">Positions are approximate, scaled from the team's layout drawing.</p>`;
 }
+function rackSvg(){
+  const c=ZONES.RNT[1], X0=58, W=140, lv=[[268,"1","floor"],[188,"2",""],[108,"3","top"]], bins=["L","M","R"];
+  let g=`<rect x="0" y="0" width="440" height="312" fill="#fff"/><line x1="20" y1="270" x2="346" y2="270" stroke="#9aa3ad" stroke-width="2"/>`;
+  ["B","C"].forEach((sec,si)=>{ const x=X0+si*W;
+    g+=`<rect x="${x+W/2-17}" y="4" width="34" height="30" rx="4" fill="${c}"/><text x="${x+W/2}" y="27" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">${sec}</text>`;
+    lv.forEach(([y],li)=>bins.forEach((b,bi)=>{ const hit=sec==="C"&&li===1&&b==="L", bx=x+8+bi*44;
+      g+=`<rect x="${bx}" y="${y-52}" width="36" height="50" rx="3" fill="${hit?c:"#e8ecef"}" stroke="${hit?"#16181b":"#b8c0c8"}" stroke-width="${hit?2.5:1}"/>`;
+      if(li===0) g+=`<text x="${bx+18}" y="288" text-anchor="middle" font-size="13" font-weight="700" fill="#16181b">${b}</text>`; }));
+  });
+  for(let i=0;i<3;i++) g+=`<rect x="${X0+i*W-3}" y="36" width="6" height="234" fill="#3a6ea5"/>`;
+  [188,108].forEach(y=>g+=`<rect x="${X0}" y="${y}" width="${2*W}" height="7" fill="#f28c28"/>`);
+  lv.forEach(([y,n,t])=>g+=`<text x="${X0-10}" y="${y-22}" text-anchor="end" font-size="14" font-weight="700" fill="#16181b">${n}</text>${t?`<text x="${X0-10}" y="${y-8}" text-anchor="end" font-size="9" fill="#6b7480">${t}</text>`:""}`);
+  g+=`<text x="${X0-10}" y="${lv[2][0]-70}" text-anchor="end" font-size="9" fill="#6b7480">SHELF</text><text x="${X0+W}" y="304" text-anchor="middle" font-size="9" fill="#6b7480">BIN: left, middle, right in each section</text>`;
+  const lx=X0+W+4, ly=186;
+  g+=`<rect x="${lx}" y="${ly}" width="64" height="15" rx="2" fill="#fff" stroke="#16181b" stroke-width="1.2"/><rect x="${lx}" y="${ly}" width="22" height="15" rx="2" fill="${c}"/><text x="${lx+11}" y="${ly+11}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff">RNT</text><text x="${lx+43}" y="${ly+11}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#16181b">C-2-L</text>`;
+  g+=`<path d="M${lx+64} ${ly+7} L${X0+2*W+14} ${ly+7}" stroke="#16181b" stroke-width="1"/><text x="${X0+2*W+18}" y="${ly+4}" font-size="10" font-weight="700" fill="#16181b">Beam label</text><text x="${X0+2*W+18}" y="${ly+16}" font-size="9" fill="#6b7480">under each bin.</text><text x="${X0+2*W+18}" y="${ly+27}" font-size="9" fill="#6b7480">Scan it to see</text><text x="${X0+2*W+18}" y="${ly+38}" font-size="9" fill="#6b7480">what's there.</text>`;
+  g+=`<path d="M${X0+2*W+14} 120 L${X0+W+43} 150" stroke="#16181b" stroke-width="1"/><text x="${X0+2*W+18}" y="112" font-size="10" font-weight="700" fill="#16181b">RNT-C-2-L</text><text x="${X0+2*W+18}" y="124" font-size="9" fill="#6b7480">Section C,</text><text x="${X0+2*W+18}" y="135" font-size="9" fill="#6b7480">shelf 2, left</text>`;
+  return `<svg viewBox="0 0 440 312" role="img" aria-label="Rack diagram: sections B and C, shelves 1 to 3, bins L M R, with RNT-C-2-L highlighted" style="width:100%;max-width:600px;height:auto;border:1px solid var(--line);border-radius:12px;font-family:Barlow,system-ui,sans-serif">${g}</svg>`;
+}
 function vGuide(){
   return `<h2>How the warehouse works</h2><p class="muted">The short version of the zoning plan. <a href="${PLAN_URL}" target="_blank" rel="noopener">Open the full plan</a>.</p>
   <h3>Finding something</h3><ol><li>Search here, or scan the item's tag.</li><li>Read the address label, big to small.</li><li>Walk to the zone, then the section letter, shelf and bin.</li></ol>
   <h3>Reading an address</h3><div style="margin:8px 0 12px">${label("RNT-C-2-L",true)}</div>
+  <figure style="margin:8px 0 14px">${rackSvg()}<figcaption class="small muted">Facing the rack: the big letter on top of each section, shelves count up from the floor, bins go left to right. The highlighted Ropak is RNT-C-2-L.</figcaption></figure>
   <p>Read it as “Rentals, section C, shelf 2, left bin.” Letters and numbers take turns, so the parts never get mixed up.</p>
   <dl><dt>Zone</dt><dd>3 letters, with its own tape colour.</dd><dt>Section</dt><dd>Each 12 ft section between uprights has its own letter within the zone, posted big on every upright. Letters start at the east end, nearest the dock doors. In Rentals, the middle run's north side is A to E and its south side is F to K; the bottom run is L to Q and R to V. I and O are skipped so they don't look like 1 and 0.</dd><dt>Shelf</dt><dd>1 is the floor, 2 is the first beam, 3 is the top beam.</dd><dt>Bin</dt><dd>L, M or R: the left, middle or right Ropak as you face it. Each section holds three per shelf.</dd></dl>
   <p class="small">Wall runs letter their sections from the north end. Example: ARC-C-2-L.</p>
