@@ -129,7 +129,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 {
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/,"");
 const ZONES = {WLD:["Weld world","#d62828"],WOD:["Wood world","#8a5a2b"],CNC:["CNC world","#6a4c93"],MAT:["Raw materials","#6b7280"],BLD:["Build floor","#1d6fd8"],SML:["Small parts","#0f8b8d"],RNT:["Rentals","#f26419"],ARC:["Long-term storage","#475569"],RCV:["Receiving","#2a9d55"],OUT:["Load-out","#c99700"],GVY:["Giveaways","#d63384"]};
-const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Fabrication",part:"Small parts",box:"Ropak",misc:"Other",vinyl:"Vinyl",psheet:"Print sheet",ink:"Ink",supply:"Essential",consum:"Shop consumable",screw:"Screws"};
+const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Fabrication",part:"Small parts",box:"Ropak",misc:"Other",vinyl:"Vinyl",psheet:"Print sheet",ink:"Ink",supply:"Essential",filament:"Filament",print3d:"3D print",sup3d:"3D printer supply",consum:"Shop consumable",screw:"Screws"};
 const MFORMS = {sheet:"Sheet goods",lumber:"Lumber",metal:"Metal stock",other:"Other"};
 const MTHICK = {sheet:['1/8"','1/4"','3/8"','1/2"','5/8"','3/4"','1"'],lumber:["1x2","1x4","1x6","1x12","2x2","2x4","2x6","2x8","2x12","4x4"],metal:['1" sq tube 16 ga','1" sq tube 11 ga','1.5" sq tube 14 ga','2" sq tube 11 ga','1" angle 1/8"','1/4" flat bar','1/2" round bar'],other:[]};
 const MSIZE = ["4' x 8'","4' x 10'","5' x 5'","5' x 10'","2' x 4'","Partial sheet"], MLEN = ["8'","10'","12'","16'","20'","24'","Offcut"];
@@ -159,7 +159,7 @@ function takePhoto(id){
   inp.click();
 }
 function locHtml(it,big){ const b=boxOf(it); return b?`<span class="boxchip" data-open="${esc(b.id)}">📦 ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
-const TABS = [["limbo","Limbo"],["map","Map"],["materials","Materials"],["vinyl","Vinyl & print"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
+const TABS = [["limbo","Limbo"],["map","Map"],["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
 const ADDR = /^[A-Z]{3}(-[A-Z0-9]{1,3}){0,4}$/, TAG = /^[A-Z]{1,3}-\d{3,6}$/;
 let db=null, sb=null, me="", names={}, items=new Map(), logs=[], loaded=false;
@@ -179,7 +179,7 @@ function label(code, big){
   const nm = parts.length===4 ? ["zone","section","shelf","bin"] : parts.length===5 ? ["zone","side","section","shelf","bin"] : ["zone","spot","","",""];
   return `<span class="lab${big?" big":""}">` + parts.map((p,i)=>`<span${i===0?` style="background:${col}"`:""}>${esc(p)}${big?`<small>${nm[i]||""}</small>`:""}</span>`).join("") + `</span>`;
 }
-function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part"||it.kind==="psheet"||it.kind==="ink"||it.kind==="screw") && it.min>0 && num(it.qty) <= num(it.min); }
+function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part"||it.kind==="psheet"||it.kind==="ink"||it.kind==="screw"||it.kind==="print3d") && it.min>0 && num(it.qty) <= num(it.min); }
 /* rentals: it.outs = {job: count} */
 const rTot=it=>Math.max(1,num(it.qty));
 function rOuts(it){ if(it.outs&&typeof it.outs==="object") return {...it.outs}; return it.status==="Out"?{[it.job||"No job"]:rTot(it)}:{}; }
@@ -287,10 +287,10 @@ async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(
 function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){
   $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button><button class="wtf" data-act="whatsin">📷 What the hell is this?</button>`;
-  const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}${k==="vinyl"&&vLowN()?` <span class="cnt">${vLowN()}</span>`:""}${k==="materials"&&mLowN()?` <span class="cnt">${mLowN()}</span>`:""}</a>`).join("");
+  const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}${k==="vinyl"&&vLowN()?` <span class="cnt">${vLowN()}</span>`:""}${k==="materials"&&mLowN()?` <span class="cnt">${mLowN()}</span>`:""}${k==="p3d"&&p3LowN()?` <span class="cnt">${p3LowN()}</span>`:""}</a>`).join("");
   const m=$("#main");
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
-  m.innerHTML = ({vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
+  m.innerHTML = ({p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
   if(view==="setup"){ previewLabels(); if($("#lfmt")) $("#lfmt").value=lfmt(); }
 }
@@ -313,6 +313,7 @@ function summaryHtml(){
   ${card('data-tab="materials"',"🪵","Materials",mats.length,[mLowN()?`<span class="bad">⚠️ ${mLowN()} running low</span>`:"Nothing low"],mLowN())}
   ${card('data-tab="vinyl"',"🖨️","Vinyl & print",vp.length,[vLowN()?`<span class="bad">⚠️ ${vLowN()} running low</span>`:"Nothing low"],vLowN())}
   ${card('data-tab="giveaways"',"🎁","Giveaways",g.length,[g.filter(isLow).length?`<span class="bad">⚠️ ${g.filter(isLow).length} running low</span>`:"",nextF?`Next: ${esc(nextF.name)}`:"No festival planned"],g.filter(isLow).length)}
+  ${card('data-tab="p3d"',"🧵","3D printing",A.filter(i=>["filament","print3d","sup3d"].includes(i.kind)).length,[p3LowN()?`<span class="bad">⚠️ ${p3LowN()} running low</span>`:"Nothing low"],p3LowN())}
   ${card('data-kind="build"',"🛠️","Fabrication",bld.length,[`${bld.filter(i=>(i.status||"In progress")==="In progress").length} in progress`,`${bld.filter(i=>i.status==="Ready").length} ready`])}
   ${card('data-kind="box"',"📦","Ropaks",bx.length,[`${pl(bx.reduce((a,b)=>a+contents(b).length,0),"item")} packed inside`])}
   ${card('data-tab="limbo"',"🕳️","Limbo",limbo,[limbo?"Need a spot":"Everything has a home"],limbo)}
@@ -325,7 +326,7 @@ function resList(list){
   if(!q&&!kindF) return summaryHtml()+`<h3 class="subh" style="margin-top:18px">Recently changed</h3>`+list.slice(0,5).map(i=>rowHtml(i)).join("");
   return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(i=>rowHtml(i)).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
 }
-const noHome=it=>!["vinyl","psheet","ink","supply","consum","screw"].includes(it.kind)&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
+const noHome=it=>!["vinyl","psheet","ink","supply","consum","screw","filament","print3d","sup3d"].includes(it.kind)&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
 let limboQ="", limboK="";
 function vLimbo(){
   const all=[...items.values()].filter(noHome), qq=limboQ.trim().toLowerCase();
@@ -351,7 +352,7 @@ let vinylQ="", vOpen={};
 function rollIcon(level,i,id){ const pct=Math.round(num(level)*100); return `<button type="button" class="roll" data-roll="${i}" data-vid="${esc(id)}" aria-label="Roll ${i+1}, ${VLEV.find(v=>v[0]===num(level))?.[1]||pct+"%"} left. Tap to change."><span class="rf" style="height:${pct}%"></span><b>${VLEV.find(v=>v[0]===num(level))?.[1]||pct+"%"}</b></button>`; }
 function vinylCard(it){ const st=vStock(it), low=vLow(it), R=vRolls(it);
   return `<div class="vcard${low?" low":""}"><div class="vh" data-vopen="${esc(it.id)}"><div><div class="nm">${esc(it.name)}</div>${it.use?`<div class="sub">${esc(it.use)}</div>`:""}${it.width?`<div class="sub">${esc(it.width)} wide</div>`:""}</div>
-  <div style="text-align:right"><span class="tag${low?" low":""}">${vFmt(st)} roll${st===1?"":"s"}${low?" · low":""}</span></div></div>
+  <div style="text-align:right"><span class="tag${low?" low":""}">${vFmt(st)} roll${st<=1?"":"s"}${low?" · low":""}</span></div></div>
   <div class="rolls">${R.map((r,i)=>rollIcon(r.level,i,it.id)).join("")}<button type="button" class="roll add" data-vadd="${esc(it.id)}" aria-label="Add a new roll">+<b>roll</b></button></div>
   ${low||/^https:\/\//i.test(it.link||"")?`<div class="vact">${low?`<span class="small" style="color:var(--bad);font-weight:600">Running low${R.length?"":": none in stock"}</span>`:"<span></span>"}${/^https:\/\//i.test(it.link||"")?`<a class="btn${low?" p":""}" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a>`:""}</div>`:""}</div>`; }
 function vVinyl(){
@@ -364,7 +365,7 @@ function vVinyl(){
   const inkL=q?inks.filter(i=>words.some(w=>[i.name,i.part,i.printer,"ink cartridge"].join(" ").toLowerCase().includes(w))):inks;
   const sup=[...items.values()].filter(i=>i.kind==="supply").sort((a,b)=>a.name.localeCompare(b.name)), supL=q?sup.filter(i=>words.some(w=>[i.name,i.keywords].join(" ").toLowerCase().includes(w))):sup;
   const low=[...all.filter(vLow),...ps.filter(isLow),...inks.filter(isLow),...sup.filter(i=>i.need)];
-  const amt=i=>i.kind==="supply"?"marked as needed":i.kind==="vinyl"?vFmt(vStock(i))+" roll"+(vStock(i)===1?"":"s")+" left":i.kind==="ink"?num(i.qty)+" in stock":num(i.qty)+" "+gUnit(i)+" left";
+  const amt=i=>i.kind==="supply"?"marked as needed":i.kind==="vinyl"?vFmt(vStock(i))+" roll"+(vStock(i)<=1?"":"s")+" left":i.kind==="ink"?num(i.qty)+" in stock":num(i.qty)+" "+gUnit(i)+" left";
   const lowRow=i=>`<div class="lowrow"><span class="inkdot" style="background:${i.kind==="ink"?esc(i.color||"#999"):"var(--bad)"}"></span><div class="lr-t" data-lowopen="${esc(i.id)}"><b>${esc(i.name)}</b><div class="small muted">${esc(KINDS[i.kind])} · ${esc(amt(i))}</div></div>${/^https:\/\//i.test(i.link||"")?`<a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order ↗</a>`:`<span class="small muted">no link</span>`}</div>`;
   const sec=(key,title,sub,nLow,matches,html)=>{ const open=vOpen[key]||(q&&matches>0); return `<div class="vsec${open?" open":""}"><button type="button" class="vsh" data-vsec="${key}"><span><b>${title}</b> <span class="muted small">${sub}</span></span><span>${nLow?`<span class="tag low">${nLow} low</span> `:""}<span class="chev">${open?"▾":"▸"}</span></span></button>${open?`<div class="vsb">${html}</div>`:""}</div>`; };
   const vinHtml=`<div class="acts"><button class="p" data-act="newvinyl">+ New vinyl material</button><button data-act="vinylroll">+ Got a new roll</button></div>
@@ -406,7 +407,7 @@ function inkForm(it){ it=it||{kind:"ink",printer:"HP Latex 365",min:1,color:"#99
 const SUPPLIES=["Blades","Lint-free rags","Frog tape","Blue tape","Squeegees","White gloves"];
 async function supSetup(){ let n=0; for(const nm of SUPPLIES){ if(await saveItem({id:rid(),kind:"supply",name:nm,link:""},"add",{to:"Essentials"})) n++; await new Promise(r=>setTimeout(r,120)); } vOpen.supply=true; render(); toast(`Added ${n}. Tap Add link on each to paste where you order it.`); }
 function supForm(it,kind){ it=it||{kind:kind||"supply"}; const isNew=!it.id, K=it.kind;
-  openSheet(`<div class="shead"><h2>${isNew?(K==="consum"?"Add a shop consumable":"Add an essential"):"Edit "+esc(it.name)}</h2>${X}</div><form id="spf">
+  openSheet(`<div class="shead"><h2>${isNew?(K==="consum"?"Add a shop consumable":K==="sup3d"?"Add a 3D printer supply":"Add an essential"):"Edit "+esc(it.name)}</h2>${X}</div><form id="spf">
   ${fld("sn4","Name",it.name,"",'placeholder="e.g. 45° blades"')}
   ${fld("sl4","Link to order it",it.link,"",'inputmode="url" autocapitalize="off" placeholder="https://…"')}
   ${fld("sk4","Notes or search words",it.keywords,"",'placeholder="e.g. Roland 45°, pack of 5"')}
@@ -414,7 +415,7 @@ function supForm(it,kind){ it=it||{kind:kind||"supply"}; const isNew=!it.id, K=i
   $("#spf").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("sn4")) return toast("Enter the name");
     let link=v("sl4"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
     const o={...it,kind:K,name:v("sn4"),link,keywords:v("sk4"),id:it.id||rid()};
-    if(await saveItem(o,isNew?"add":"edit",{to:KINDS[K]})){ toast("Saved"); closeSheet(); if(K==="supply"){ vOpen.supply=true; setView("vinyl"); } else { mOpen[K]=true; setView("materials"); } } };
+    if(await saveItem(o,isNew?"add":"edit",{to:KINDS[K]})){ toast("Saved"); closeSheet(); if(K==="supply"){ vOpen.supply=true; setView("vinyl"); } else if(K==="sup3d"){ p3Open.sup=true; setView("p3d"); } else { mOpen[K]=true; setView("materials"); } } };
 }
 function psRow(it){ const sub=[it.thick,it.size,it.use].filter(Boolean).map(esc).join(" · ");
   return `<div class="row" tabindex="0" data-psopen="${esc(it.id)}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${sub}</div></div><div style="text-align:right">${badge(it)}</div></div>`; }
@@ -447,13 +448,14 @@ function vinylForm(it){ it=it||{kind:"vinyl",rolls:[]}; const isNew=!it.id;
     if(isNew) o.rolls=Array.from({length:Math.max(0,Math.floor(num(v("vr"))))},()=>({level:1,t:Date.now()}));
     if(await saveItem(o,isNew?"add":"edit",{to:"Vinyl"})){ toast("Saved"); closeSheet(); setView("vinyl"); } };
 }
+const rw=it=>it&&it.kind==="filament"?"spool":"roll";
 function rollPick(id,i){ const it=items.get(id), r=vRolls(it)[i];
-  openSheet(`<div class="shead"><div><p class="muted small" style="margin:0">${esc(it.name)} · roll ${i+1}</p><h2>How much is left?</h2></div>${X}</div>
+  openSheet(`<div class="shead"><div><p class="muted small" style="margin:0">${esc(it.name)} · ${rw(it)} ${i+1}</p><h2>How much is left?</h2></div>${X}</div>
   <div class="lvls">${VLEV.map(([v,n])=>`<button type="button" class="${num(r.level)===v?"p":""}" data-lv="${v}">${v===1?"Basically new":n}</button>`).join("")}</div>
-  <div class="acts"><button type="button" class="g" data-lv="0">Used up, remove this roll</button></div>`);
+  <div class="acts"><button type="button" class="g" data-lv="0">Used up, remove this ${rw(it)}</button></div>`);
   document.querySelectorAll("[data-lv]").forEach(b=>b.onclick=async()=>{ const c={...it,rolls:vRolls(it).map(x=>({...x}))}, lv=num(b.dataset.lv), old=num(c.rolls[i].level);
     if(lv<=0) c.rolls.splice(i,1); else { c.rolls[i].level=lv; c.rolls[i].t=Date.now(); }
-    if(await saveItem(c,"vinyl",{qty:vFmt(vStock(c)),note:lv<=0?"finished a roll":`roll ${i+1} now ${VLEV.find(x=>x[0]===lv)[1]}`})){ closeSheet(); toast(vLow(c)?`${c.name}: only ${vFmt(vStock(c))} left. Time to reorder.`:"Updated"); } });
+    if(await saveItem(c,"vinyl",{qty:vFmt(vStock(c)),note:lv<=0?"finished a "+rw(it):`${rw(it)} ${i+1} now ${VLEV.find(x=>x[0]===lv)[1]}`})){ closeSheet(); toast(vLow(c)?`${c.name}: only ${vFmt(vStock(c))} left. Time to reorder.`:"Updated"); } });
 }
 async function addRoll(id){ const it=items.get(id), c={...it,rolls:[...vRolls(it),{level:1,t:Date.now()}]}; if(await saveItem(c,"vinyl",{qty:vFmt(vStock(c)),note:"new roll in"})) toast(`${c.name}: ${vFmt(vStock(c))} rolls`); }
 function rollWhich(){ const all=[...items.values()].filter(i=>i.kind==="vinyl").sort((a,b)=>a.name.localeCompare(b.name)); if(!all.length) return vinylForm();
@@ -484,6 +486,66 @@ function screwForm(it){ it=it||{kind:"screw"}; const isNew=!it.id;
 }
 function supRow(i){ return `<div class="suprow${i.need?" need":""}"><div class="lr-t" data-supopen="${esc(i.id)}"><b>${esc(i.name)}</b>${i.qty!=null&&i.qty!==""?`<div class="small muted">${esc(i.qty)} ${esc(i.unit||"")}${isLow(i)?" · low":""}</div>`:""}${i.need?`<div class="small" style="color:var(--bad);font-weight:600">Needed</div>`:""}</div><button type="button" class="small${i.need?" p":""}" data-supneed="${esc(i.id)}">${i.need?"Got it":"We're out"}</button>${/^https:\/\//i.test(i.link||"")?`<a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order ↗</a>`:`<button type="button" class="small" data-supopen="${esc(i.id)}">Add link</button>`}</div>`; }
 const mLowN=()=>[...items.values()].filter(i=>((i.kind==="material"||i.kind==="part")&&isLow(i))||((i.kind==="consum"||i.kind==="screw")&&(i.need||isLow(i)))).length;
+/* ---------- 3D printing ---------- */
+const FIL_TYPES=["PLA","PLA+","Silk PLA","Matte PLA","PETG","ABS","ASA","TPU","Nylon","PC","PLA-CF","PETG-CF","Resin"];
+let p3Q="", p3Open={};
+const shelfOf=i=>i.shelf?("Shelf "+i.shelf+(i.bin?" · "+i.bin:"")):"No shelf";
+function filCard(it){ const st=vStock(it), low=vLow(it), R=vRolls(it);
+  return `<div class="vcard${low?" low":""}"><div class="vh" data-fopen="${esc(it.id)}"><div style="display:flex;gap:10px;align-items:center"><span class="inkdot" style="background:${esc(it.color||"#999")}"></span><div><div class="nm">${esc(it.name)}</div><div class="sub">${[it.ftype,it.brand,it.dia?it.dia+" mm":"",it.weight].filter(Boolean).map(esc).join(" · ")}</div><div class="sub">📍 ${esc(shelfOf(it))}</div></div></div>
+  <div style="text-align:right"><span class="tag${low?" low":""}">${vFmt(st)} spool${st<=1?"":"s"}${low?" · low":""}</span></div></div>
+  <div class="rolls">${R.map((r,i)=>rollIcon(r.level,i,it.id)).join("")}<button type="button" class="roll add" data-vadd="${esc(it.id)}" aria-label="Add a new spool">+<b>spool</b></button></div>
+  ${low&&/^https:\/\//i.test(it.link||"")?`<div class="vact"><span class="small" style="color:var(--bad);font-weight:600">Running low</span><a class="btn p" href="${esc(it.link)}" target="_blank" rel="noopener">Order more ↗</a></div>`:""}</div>`; }
+function shelfFields(it){ return `<div class="grid2">${sel("sh6","Shelf",["1","2","3","4","5","6","7","8"],it.shelf)}${fld("bn6","Bin or spot on the shelf (optional)",it.bin,"",'placeholder="e.g. left, B, top bin"')}</div>`; }
+function readShelf(o){ o.shelf=$("#sh6").value; o.bin=$("#bn6").value.trim(); return o; }
+function filForm(it){ it=it||{kind:"filament",dia:"1.75",weight:"1 kg",min:1,color:"#999999"}; const isNew=!it.id;
+  openSheet(`<div class="shead"><h2>${isNew?"New filament":"Edit filament"}</h2>${X}</div><form id="ff6">
+  <div class="grid2">${sel("ft6","Material",FIL_TYPES,it.ftype)}${fld("fc6","Colour name",it.cname,"",'placeholder="e.g. Galaxy black"')}</div>
+  <div class="grid2">${fld("fb6","Brand",it.brand,"",'placeholder="e.g. Bambu, Polymaker"')}<div><label for="fx6">Swatch</label><input id="fx6" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(it.color||"")?it.color:"#999999")}" style="min-height:44px;padding:2px"></div></div>
+  <div class="grid2">${sel("fd6","Diameter",["1.75","2.85"],it.dia)}${sel("fw6","Spool size",["250 g","500 g","750 g","1 kg","2 kg","3 kg","5 kg"],it.weight)}</div>
+  ${shelfFields(it)}
+  <div class="grid2">${isNew?fld("fn6","Full spools on hand","1","number",'inputmode="numeric" min="0"'):"<div></div>"}${fld("fm6","Alert me at (spools)",vMin(it),"number",'inputmode="decimal" step="0.25" min="0"')}</div>
+  ${fld("fl6","Link to order more",it.link,"",'inputmode="url" autocapitalize="off" placeholder="https://…"')}
+  ${fld("fk6","What we use it for / search words",it.keywords,"",'placeholder="e.g. outdoor parts, flexible, display pieces"')}
+  <div class="acts"><button class="p" type="submit">Save</button>${isNew?"":`<button type="button" class="g" data-vdel="${esc(it.id)}">Delete</button>`}</div></form>`);
+  $("#ff6").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("ft6")) return toast("Pick the material");
+    let link=v("fl6"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
+    const o=readShelf({...it,kind:"filament",ftype:v("ft6"),cname:v("fc6"),brand:v("fb6"),color:v("fx6"),dia:v("fd6"),weight:v("fw6"),min:v("fm6")===""?1:num(v("fm6")),link,keywords:v("fk6"),id:it.id||rid()});
+    o.name=[o.ftype,o.cname].filter(Boolean).join(" ")+(o.brand?` (${o.brand})`:"");
+    if(isNew) o.rolls=Array.from({length:Math.max(0,Math.floor(num(v("fn6"))))},()=>({level:1,t:Date.now()}));
+    if(await saveItem(o,isNew?"add":"edit",{to:shelfOf(o)})){ toast("Saved"); closeSheet(); p3Open.fil=true; setView("p3d"); } };
+}
+function p3Form(it){ it=it||{kind:"print3d"}; const isNew=!it.id;
+  openSheet(`<div class="shead"><h2>${isNew?"New 3D printed item":"Edit 3D print"}</h2>${X}</div><form id="pf6">
+  ${fld("pn6","What is it?",it.name,"",'placeholder="e.g. Tito\'s bottle topper, cable clips"')}
+  <div class="grid2">${fld("pq6","How many",it.qty??1,"number",'inputmode="numeric" min="0"')}${fld("pm6","Alert me at (optional)",it.min??"","number",'inputmode="numeric" min="0"')}</div>
+  ${shelfFields(it)}
+  <div class="grid2">${fld("pc6","Client or job",it.client,"",'placeholder="e.g. Tito\'s, J-2430"')}${fld("pfl6","Filament used",it.fil,"",'placeholder="e.g. PETG black"')}</div>
+  ${fld("pfi6","Print file or link",it.link,"",'inputmode="url" autocapitalize="off" placeholder="e.g. link to the STL or project"')}
+  <div><label for="po6">Notes</label><textarea id="po6" rows="2" placeholder="print settings, time per part…">${esc(it.notes||"")}</textarea></div>
+  <div class="acts"><button class="p" type="submit">Save</button>${isNew?"":`<button type="button" class="g" data-vdel="${esc(it.id)}">Delete</button>`}</div></form>`);
+  $("#pf6").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("pn6")) return toast("Enter what it is");
+    let link=v("pfi6"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
+    const o=readShelf({...it,kind:"print3d",name:v("pn6"),qty:num(v("pq6")),min:v("pm6")===""?null:num(v("pm6")),unit:"pcs",client:v("pc6"),fil:v("pfl6"),link,notes:v("po6"),id:it.id||rid()});
+    if(await saveItem(o,isNew?"add":"edit",{to:shelfOf(o)})){ toast("Saved"); closeSheet(); p3Open.prt=true; setView("p3d"); } };
+}
+const p3LowN=()=>[...items.values()].filter(i=>(i.kind==="filament"&&vLow(i))||(i.kind==="print3d"&&isLow(i))||(i.kind==="sup3d"&&i.need)).length;
+function vP3d(){
+  const q=p3Q.trim().toLowerCase(), words=q.split(/\s+/).filter(w=>w&&!STOP.has(w)).map(stem);
+  const hit=i=>!q||words.every(w=>[i.name,i.ftype,i.cname,i.brand,i.keywords,i.client,i.fil,i.notes,shelfOf(i)].join(" ").toLowerCase().includes(w));
+  const A=[...items.values()], fil=A.filter(i=>i.kind==="filament").sort((a,b)=>String(a.shelf||"9").localeCompare(String(b.shelf||"9"))||a.name.localeCompare(b.name)), prt=A.filter(i=>i.kind==="print3d").sort((a,b)=>String(a.shelf||"9").localeCompare(String(b.shelf||"9"))||a.name.localeCompare(b.name)), sup=A.filter(i=>i.kind==="sup3d").sort((a,b)=>a.name.localeCompare(b.name));
+  const low=[...fil.filter(vLow),...prt.filter(isLow),...sup.filter(i=>i.need)];
+  const amt=i=>i.kind==="filament"?vFmt(vStock(i))+" spool"+(vStock(i)<=1?"":"s")+" left":i.kind==="sup3d"?"marked as needed":num(i.qty)+" left";
+  const lowRow=i=>`<div class="lowrow"><span class="inkdot" style="background:${i.kind==="filament"?esc(i.color||"#999"):"var(--bad)"}"></span><div class="lr-t" data-lowopen="${esc(i.id)}"><b>${esc(i.name)}</b><div class="small muted">${esc(KINDS[i.kind])} · ${esc(amt(i))}</div></div>${/^https:\/\//i.test(i.link||"")&&i.kind!=="print3d"?`<a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order ↗</a>`:`<span class="small muted">${i.kind==="print3d"?"print more":"no link"}</span>`}</div>`;
+  const sec=(key,title,sub,list,html,nLow)=>{ const m=list.filter(hit).length, open=p3Open[key]||(q&&m>0); return `<div class="vsec${open?" open":""}"><button type="button" class="vsh" data-p3sec="${key}"><span><b>${title}</b> <span class="muted small">${[list.length||"",sub].filter(Boolean).join(" · ")}</span></span><span>${nLow?`<span class="tag low">${nLow} low</span> `:""}<span class="chev">${open?"▾":"▸"}</span></span></button>${open?`<div class="vsb">${html}</div>`:""}</div>`; };
+  const byShelf=(L,fn)=>{ const g={}; L.filter(hit).forEach(i=>(g[shelfOf(i)] ||= []).push(i)); return Object.keys(g).sort((a,b)=>(a==="No shelf")-(b==="No shelf")||a.localeCompare(b,undefined,{numeric:true})).map(k=>`<h4 class="subh">📍 ${esc(k)}</h4>${g[k].map(fn).join("")}`).join(""); };
+  const prtRow=i=>`<div class="gv"><div class="row" tabindex="0" data-p3open="${esc(i.id)}"><div><div class="nm">${esc(i.name)}</div><div class="sub">${[i.client,i.fil].filter(Boolean).map(esc).join(" · ")}</div></div><div style="text-align:right">${badge(i)}</div></div>${stepper(i)}</div>`;
+  return `<h2>3D printing</h2>
+  ${low.length?`<div class="lowbox"><h3>⚠️ Running low <span class="muted small">${low.length}</span></h3>${low.map(lowRow).join("")}</div>`:`<div class="note">✓ Nothing is running low.</div>`}
+  <input id="p3q" type="search" placeholder="Find filament or prints, e.g. PETG black, shelf 2, Tito's" value="${esc(p3Q)}" style="margin:10px 0">
+  ${sec("fil","Filament","spools by shelf",fil,(byShelf(fil,filCard)||`<div class="empty">${fil.length?"Nothing matches.":"No filament yet."}</div>`)+`<div class="acts"><button class="p" data-act="newfil">+ New filament</button></div>`,fil.filter(vLow).length)}
+  ${sec("prt","3D printed items","finished parts by shelf",prt,(byShelf(prt,prtRow)||`<div class="empty">${prt.length?"Nothing matches.":"No printed items yet."}</div>`)+`<div class="acts"><button class="p" data-act="newp3">+ New printed item</button></div>`,prt.filter(isLow).length)}
+  ${sec("sup","Printer supplies","nozzles, build plates, glue",sup,(sup.filter(hit).map(supRow).join("")||`<div class="empty">${sup.length?"Nothing matches.":"None yet. Add nozzles, build plates, glue sticks and the like."}</div>`)+`<div class="acts"><button class="p" data-act="newsup3">+ Add a supply</button></div>`,sup.filter(i=>i.need).length)}`;
+}
 function vMat(){
   const q=matQ.trim().toLowerCase(), words=q.split(/\s+/).filter(w=>w&&!STOP.has(w)).map(stem), hit=i=>!q||words.every(w=>hay(i).includes(w)||String(i.stype||"").toLowerCase().includes(w));
   const all=[...items.values()], by=f=>all.filter(f).sort((a,b)=>a.name.localeCompare(b.name));
@@ -581,7 +643,7 @@ function vLog(){
 }
 function logText(l){
   const n=`<b>${esc(l.name)}</b>`;
-  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair${l.note?" ("+esc(l.note)+")":""}`,fixed:`Fixed ${esc(l.n)}× ${n}${l.note?" ("+esc(l.note)+")":""}`,returned:`${esc(l.qty)} ${n} came back${l.note?" from "+esc(l.note):""}`,photo:`Added a photo of ${n}`,vinyl:`${n}: ${esc(l.note||"")} · ${esc(l.qty)} rolls left`,supply:`${n} ${esc(l.note||"")}`,used:`Used ${esc(l.qty)} of ${n}`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
+  return ({add:`Added ${n} ${l.to?"at "+esc(l.to):"to Limbo"}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair${l.note?" ("+esc(l.note)+")":""}`,fixed:`Fixed ${esc(l.n)}× ${n}${l.note?" ("+esc(l.note)+")":""}`,returned:`${esc(l.qty)} ${n} came back${l.note?" from "+esc(l.note):""}`,photo:`Added a photo of ${n}`,vinyl:`${n}: ${esc(l.note||"")} · ${esc(l.qty)} rolls left`,supply:`${n} ${esc(l.note||"")}`,used:`Used ${esc(l.qty)} of ${n}`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
 }
 function vSetup(){
   return `<h2>Setup</h2>
@@ -596,6 +658,8 @@ function vSetup(){
   <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;margin:4px 0 8px">Choose a CSV file…<input type="file" id="impf" accept=".csv,text/csv,text/plain" hidden></label>
   <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-C-2-L,lighting uplight wash"></textarea>
   <div class="acts"><button class="p" data-act="import">Import rows</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
+  <h3>Full backup</h3><p class="small muted">The CSV above is for spreadsheets. This backup keeps everything: vinyl rolls, rental check-outs, repairs, Ropak contents, festivals and packing lists. Download one every month or so.</p>
+  <div class="acts"><button class="p" data-act="backup">Download full backup</button><label class="btn" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer">Restore from a backup…<input type="file" id="rstf" accept=".json,application/json" hidden></label></div>
   ${[...items.values()].some(i=>i.sample)?`<h3>Sample data</h3><p class="small muted">The app started with a few example items so you can try it.</p><div class="acts"><button data-act="clearsamples">Remove sample items</button></div>`:""}`;
 }
 
@@ -786,7 +850,7 @@ function openSheet(html){ sheet=true; $("#ov").innerHTML=`<div class="veil" data
 function closeSheet(){ sheet=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
 const X=`<button class="g" data-close="1" aria-label="Close">Close</button>`;
 function openItem(id){
-  const it=items.get(id); if(!it) return toast("Item not found"); if(it.kind==="vinyl") return vinylForm(it); if(it.kind==="psheet") return psForm(it); if(it.kind==="ink") return inkForm(it); if(it.kind==="supply"||it.kind==="consum") return supForm(it); if(it.kind==="screw") return screwForm(it);
+  const it=items.get(id); if(!it) return toast("Item not found"); if(it.kind==="vinyl") return vinylForm(it); if(it.kind==="psheet") return psForm(it); if(it.kind==="ink") return inkForm(it); if(it.kind==="supply"||it.kind==="consum"||it.kind==="sup3d") return supForm(it); if(it.kind==="filament") return filForm(it); if(it.kind==="print3d") return p3Form(it); if(it.kind==="screw") return screwForm(it);
   const hist=logs.filter(l=>l.item===id).slice(0,6);
   let acts=`<button class="p" data-act="move">Move</button>`;
   if(it.kind==="rental") acts = `${rAvail(it)>0?`<button class="p" data-act="checkout">Check out to job</button>`:""}${rOutN(it)>0?`<button class="${rAvail(it)>0?"":"p"}" data-act="checkin">Check in</button>`:""}<button data-act="move">Move</button>${it.status==="Repair"?`<button data-act="checkin">Back from repair</button>`:""}`;
@@ -949,6 +1013,9 @@ document.addEventListener("click", async e=>{
   const qp=e.target.closest("[data-qp]"); if(qp){ const i=$("#a4"), mx=num(i.max)||1; i.value=qp.dataset.qp==="all"?mx:Math.min(mx,Math.max(1,num(i.value)+ +qp.dataset.qp)); return; }
   const rl=e.target.closest("[data-roll]"); if(rl) return rollPick(rl.dataset.vid,+rl.dataset.roll);
   const va=e.target.closest("[data-vadd]"); if(va) return addRoll(va.dataset.vadd);
+  const p3s=e.target.closest("[data-p3sec]"); if(p3s){ const k=p3s.dataset.p3sec, was=p3s.parentElement.classList.contains("open"); p3Open[k]=!was; if(was&&p3Q.trim()) p3Q=""; render(); return; }
+  const fo=e.target.closest("[data-fopen]"); if(fo) return filForm(items.get(fo.dataset.fopen));
+  const p3o=e.target.closest("[data-p3open]"); if(p3o) return p3Form(items.get(p3o.dataset.p3open));
   const ms=e.target.closest("[data-msec]"); if(ms){ const k=ms.dataset.msec; const was=ms.parentElement.classList.contains("open"); mOpen[k]=!was; if(was&&matQ.trim()) matQ=""; render(); return; }
   const nm=e.target.closest("[data-newmat]"); if(nm){ const k=nm.dataset.newmat; return editForm(k==="part"?{kind:"part"}:{kind:"material",mform:k}); }
   const vs=e.target.closest("[data-vsec]"); if(vs){ const k=vs.dataset.vsec; vOpen[k]=!(vOpen[k]||(vinylQ.trim()&&vs.parentElement.classList.contains("open"))); if(!vOpen[k]&&vinylQ.trim()) vinylQ=""; render(); return; }
@@ -1014,6 +1081,9 @@ document.addEventListener("click", async e=>{
   if(a==="newink") return inkForm();
   if(a==="newsupply") return supForm();
   if(a==="newconsum") return supForm(null,"consum");
+  if(a==="newfil") return filForm();
+  if(a==="newp3") return p3Form();
+  if(a==="newsup3") return supForm(null,"sup3d");
   if(a==="newscrew") return screwForm();
   if(a==="supsetup"){ t.disabled=true; return supSetup(); }
   if(a==="inksetup"){ t.disabled=true; return inkSetup(); }
@@ -1022,7 +1092,7 @@ document.addEventListener("click", async e=>{
     if(r.spot) return openSpot(r.spot); if(r.item) return r.item.kind==="box"||!spotOf(r.item)?openItem(r.item.id):openSpot(spotOf(r.item)); toast("That code isn't a spot label"); });
   if(a==="printlabel") return printLabel(items.get(id));
   if(a==="labelimg") return saveLabelImage(items.get(id));
-  if(a==="del"){ if(t.dataset.sure) return delItem(items.get(id)); t.dataset.sure=1; t.textContent="Tap again to delete"; return; }
+  if(a==="del"){ if(t.dataset.sure) return delItem(items.get(id)); t.dataset.sure=1; const di=items.get(id), nIn=di&&di.kind==="box"?contents(di).length:0; t.textContent=nIn?`Tap again: delete, and move its ${nIn} item${nIn===1?"":"s"} to Limbo`:"Tap again to delete"; return; }
   if(a==="dllabels"){ const c=labelCodes(); if(!c.length) return toast("No labels to make"); return download("spot-labels.html",sheetHtml("Spot labels",c.map(k=>[k]))); }
   if(a==="dltags"){ const r=[...items.values()].filter(i=>i.kind==="rental"&&i.tag).sort((a,b)=>a.tag.localeCompare(b.tag)); if(!r.length) return toast("No rentals with tags yet"); return download("rental-tags.html",sheetHtml("Rental tags",r.map(i=>[i.tag,i.name]))); }
   if(a==="import") return importRows();
@@ -1033,6 +1103,8 @@ document.addEventListener("click", async e=>{
     try{ await navigator.clipboard.writeText(txt); toast("Copied. Paste it back into Slack."); }catch(_){ toast("Copy was blocked"); } return; }
   if(a==="delpack"){ if(!t.dataset.sure){ t.dataset.sure=1; t.textContent="Tap again to delete"; return; } try{ await db.collection("packs").doc(curPack).delete(); packs.delete(curPack); curPack=null; render(); toast("List deleted"); }catch(_){ toast("Couldn't delete"); } return; }
   if(a==="export") return download("inventory.csv",toCSV());
+  if(a==="backup"){ const data={app:"avecmode-inventory",version:1,at:new Date().toISOString(),items:[...items.values()],packs:[...packs.values(),...fests.values()]};
+    const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})), el=document.createElement("a"); el.href=u; el.download=`avecmode-backup-${new Date().toISOString().slice(0,10)}.json`; document.body.append(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); return; }
   if(a==="copycsv"){ try{ await navigator.clipboard.writeText(toCSV()); toast("Copied. Paste into a spreadsheet."); }catch(_){ toast("Copy was blocked"); } return; }
   if(a==="clearsamples"){ if(!t.dataset.sure){ t.dataset.sure=1; t.textContent="Tap again to remove samples"; return; } for(const i of [...items.values()].filter(i=>i.sample)){ try{ await db.collection("items").doc(i.id).delete(); items.delete(i.id);}catch(_){} } toast("Samples removed"); render(); }
 });
@@ -1048,14 +1120,20 @@ document.addEventListener("submit", async e=>{ const f=e.target.closest("[data-q
   const bx=items.get(f.dataset.qbox), name=$("#qn").value.trim(), q=$("#qq").value.trim(); if(!name) return toast("Type what it is");
   const it={id:rid(),kind:"misc",name,loc:bx.tag,keywords:"",notes:""}; if(q) it.qty=Math.max(1,Math.floor(num(q))), it.unit="";
   f.querySelector("button").disabled=true; if(await saveItem(it,"add",{to:bx.tag})){ toast(`Added ${name} to ${bx.tag}`); openItem(bx.id); setTimeout(()=>$("#qn")?.focus(),50); } else f.querySelector("button").disabled=false; }, true);
-document.addEventListener("change", async e=>{ if(e.target.id==="fbx"){ const v=e.target.value, fl=$("#fl"); fl.value=v; $("[data-limbo]")?.classList.toggle("on",!v); $("#spv").innerHTML=v?"📦 "+esc(v):""; document.querySelectorAll(".spot select:not(#fbx)").forEach(x=>x.value=""); return; } if(e.target.id==="lfmt"){ localStorage.setItem("lfmt",e.target.value); toast("Label printer saved on this device"); return; } if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
-document.addEventListener("input", e=>{ if(e.target.id==="mq"){ matQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#mq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
+document.addEventListener("change", async e=>{ if(e.target.id==="rstf"&&e.target.files[0]){ let d; try{ d=JSON.parse(await e.target.files[0].text()); }catch(_){ return toast("That file isn't a backup"); }
+    if(!d||d.app!=="avecmode-inventory"||!Array.isArray(d.items)) return toast("That file isn't an AvecMode backup");
+    const miss=d.items.filter(i=>i&&i.id&&!items.has(i.id)); if(!miss.length) return toast("Everything in that backup is already here");
+    toast(`Restoring ${miss.length} missing items…`); let n=0; for(const i of miss){ const {id,...rest}=i; try{ await db.collection("items").doc(id).set(JSON.parse(JSON.stringify(rest))); items.set(id,{...i}); n++; }catch(_){} }
+    for(const pk of (d.packs||[])){ if(pk&&pk.id&&!packs.has(pk.id)&&!fests.has(pk.id)){ const {id,...rest}=pk; try{ await db.collection("packs").doc(id).set(JSON.parse(JSON.stringify(rest))); }catch(_){} } }
+    render(); return toast(`Restored ${n} items. Items already in the app were left as they are.`); } if(e.target.id==="fbx"){ const v=e.target.value, fl=$("#fl"); fl.value=v; $("[data-limbo]")?.classList.toggle("on",!v); $("#spv").innerHTML=v?"📦 "+esc(v):""; document.querySelectorAll(".spot select:not(#fbx)").forEach(x=>x.value=""); return; } if(e.target.id==="lfmt"){ localStorage.setItem("lfmt",e.target.value); toast("Label printer saved on this device"); return; } if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
+document.addEventListener("input", e=>{ if(e.target.id==="p3q"){ p3Q=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#p3q"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="mq"){ matQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#mq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
     if(o.tag){ for(const x of items.values()) if(up(x.tag)===o.tag&&(!prev||x.id!==prev.id)) return toast(o.tag+" is already used by "+x.name); }
     const wantPrint=!prev&&$("#fpl")?.checked;
     const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
+    if(prev&&prev.kind==="box"&&prev.tag&&up(prev.tag)!==up(o.tag||"")){ const old=up(prev.tag); for(const c of [...items.values()].filter(x=>up(x.loc)===old)) await saveItem({...c,loc:o.tag||""},"move",{from:old,to:o.tag||"Limbo"}); }
     const it={...(prev||{}),...o,id}; if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
     if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(id); if(wantPrint) printLabel(items.get(id)); } }
   if(f.id==="ffm"){ const name=$("#ffn").value.trim(); if(!name) return toast("Give the festival a name");
