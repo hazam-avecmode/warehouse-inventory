@@ -479,10 +479,11 @@ function vPack(){
   if(curPack&&packs.has(curPack)) return vPackOne(packs.get(curPack));
   const ps=[...packs.values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   return `<h2>Packing lists</h2><p class="muted">Paste a list from a Slack canvas, or anywhere. Each line gets matched to an item, and you get the spots in walking order.</p>
-  <div class="note"><div class="grid2">${fld("pn","List name","","",'placeholder="Spring festival load-out"')}${fld("pj","Job number","","",'placeholder="J-2430"')}</div>
+  <div class="note"><div class="grid2">${fld("pn","Event or list name","","",'placeholder="ACL 2026 load-out"')}${fld("pc","Slack canvas link","","url",'placeholder="https://….slack.com/docs/…"')}</div>
+  <p class="small muted" style="margin:-4px 0 8px">In Slack, open the canvas, tap Share → Copy link, and paste it above. Then copy the canvas's list and paste it below.</p>
   <label for="pt">The list, one item per line</label><textarea id="pt" rows="7" placeholder="2x LED uplight&#10;Cocktail table x4&#10;Zip ties&#10;Tote bags (3)"></textarea>
   <div class="acts"><button class="p" data-act="makepack">Find everything</button></div></div>
-  ${ps.length?`<h3>Saved lists</h3>`+ps.map(p=>{ const d=p.lines.filter(l=>l.done).length; return `<div class="row" tabindex="0" data-pack="${esc(p.id)}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${p.job?"Job "+esc(p.job)+" · ":""}${p.lines.length} lines · ${esc(ago(p.createdAt||0))}</div></div><span class="tag${d===p.lines.length?" in":""}">${d}/${p.lines.length} pulled</span></div>`; }).join(""):""}`;
+  ${ps.length?`<h3>Saved lists</h3>`+ps.map(p=>{ const d=p.lines.filter(l=>l.done).length; return `<div class="row" tabindex="0" data-pack="${esc(p.id)}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${p.canvas?"Slack canvas · ":p.job&&p.job!==p.name?"Job "+esc(p.job)+" · ":""}${p.lines.length} lines · ${esc(ago(p.createdAt||0))}</div></div><span class="tag${d===p.lines.length?" in":""}">${d}/${p.lines.length} pulled</span></div>`; }).join(""):""}`;
 }
 function vPackOne(p){
   const L=p.lines.map((l,i)=>({...l,i,it:l.item?items.get(l.item):null}));
@@ -492,8 +493,8 @@ function vPackOne(p){
   const line=l=>`<div class="row pl${l.done?" done":""}"><label class="ck"><input type="checkbox" data-tick="${l.i}" ${l.done?"checked":""} aria-label="Pulled ${esc(l.text)}"></label>
     <div data-open="${l.it?esc(l.it.id):""}"><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.it?l.it.name:l.text)}</div><div class="sub">${l.it&&l.it.name.toLowerCase()!==l.text.toLowerCase()?"From list: "+esc(l.text)+" · ":""}${l.it?badge(l.it):""}</div></div>
     <div style="text-align:right">${l.it?label(l.it.loc):""}<div><button class="g small" data-repick="${l.i}">Change</button></div></div></div>`;
-  return `<button class="g" data-act="packs">← All lists</button><h2>${esc(p.name)}</h2><p class="muted">${p.job?"Job "+esc(p.job)+" · ":""}${done} of ${L.length} pulled${miss.length?` · ${miss.length} not found`:""}</p>
-  <div class="acts">${rentals.length&&p.job?`<button class="p" data-act="packout">Check out ${rentals.length} rental${rentals.length>1?"s":""} to ${esc(p.job)}</button>`:""}<button data-act="packcopy">Copy list with spots</button></div>
+  return `<button class="g" data-act="packs">← All lists</button><h2>${esc(p.name)}</h2><p class="muted">${p.job&&p.job!==p.name?"Job "+esc(p.job)+" · ":""}${done} of ${L.length} pulled${miss.length?` · ${miss.length} not found`:""}</p>
+  <div class="acts">${p.canvas?`<a class="btn" href="${esc(p.canvas)}" target="_blank" rel="noopener" style="background:#4a154b;color:#fff">Open Slack canvas ↗</a>`:""}${rentals.length&&p.job?`<button class="p" data-act="packout">Check out ${rentals.length} rental${rentals.length>1?"s":""} to ${esc(p.job)}</button>`:""}<button data-act="packcopy">Copy list with spots</button></div>
   <div class="mapwrap packwrap"><div>${mapSvg(todo)}<p class="small muted">Lit spots still need pulling.</p></div><div>
   ${miss.length?`<h3>Not found</h3>`+miss.map(l=>`<div class="row pl"><div><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.text)}</div><div class="sub">No matching item yet</div></div><div><button data-repick="${l.i}">Pick item</button></div></div>`).join(""):""}
   <h3>Walking order</h3>${found.map(line).join("")||`<div class="empty">Nothing matched yet.</div>`}</div></div>
@@ -501,9 +502,9 @@ function vPackOne(p){
 }
 async function savePack(p){ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); packs.set(p.id,p); render(); return true; }catch(e){ toast("Couldn't save the list"); return false; } }
 async function makePack(){
-  const raw=$("#pt").value.split(/\n/).map(s=>s.trim()).filter(s=>s&&!/^#+\s/.test(s)); if(!raw.length) return toast("Paste a list first");
+  const raw=$("#pt").value.split(/\n/).map(s=>s.trim()).filter(s=>s&&!/^#+\s/.test(s)); if(!raw.length) return toast("Paste the list from the canvas first"); const cv=$("#pc").value.trim(); if(cv&&!/^https:\/\/[\w.-]*slack\.com\//i.test(cv)) return toast("That doesn't look like a Slack link");
   const lines=raw.map(parseLine).filter(l=>l.text).map(l=>{ const c=candidates(l.text,1)[0]; return {...l,item:c?c.id:null,done:false}; });
-  const p={id:rid(),name:$("#pn").value.trim()||"Packing list "+new Date().toLocaleDateString(),job:$("#pj").value.trim(),lines,createdAt:Date.now(),by:me};
+  const p={id:rid(),name:$("#pn").value.trim()||"Packing list "+new Date().toLocaleDateString(),job:$("#pn").value.trim(),canvas:(v=>/^https:\/\/[\w.-]*slack\.com\//i.test(v)?v:"")($("#pc").value.trim()),lines,createdAt:Date.now(),by:me};
   curPack=p.id; await savePack(p); window.scrollTo(0,0);
 }
 function repick(i){
@@ -776,7 +777,7 @@ document.addEventListener("click", async e=>{
   if(a==="makepack") return makePack();
   if(a==="packs"){ curPack=null; return render(); }
   if(a==="packout"){ t.disabled=true; return packOut(); }
-  if(a==="packcopy"){ const p=packs.get(curPack); const txt=p.name+(p.job?" ("+p.job+")":"")+"\n"+p.lines.map(l=>{ const it=l.item&&items.get(l.item); return (l.done?"✅ ":"☐ ")+(l.qty>1?l.qty+"x ":"")+(it?it.name+" — "+(it.loc||"no spot"):l.text+" — not found"); }).join("\n");
+  if(a==="packcopy"){ const p=packs.get(curPack); const txt=p.name+(p.job&&p.job!==p.name?" ("+p.job+")":"")+"\n"+p.lines.map(l=>{ const it=l.item&&items.get(l.item); return (l.done?"✅ ":"☐ ")+(l.qty>1?l.qty+"x ":"")+(it?it.name+" — "+(it.loc||"no spot"):l.text+" — not found"); }).join("\n");
     try{ await navigator.clipboard.writeText(txt); toast("Copied. Paste it back into Slack."); }catch(_){ toast("Copy was blocked"); } return; }
   if(a==="delpack"){ if(!t.dataset.sure){ t.dataset.sure=1; t.textContent="Tap again to delete"; return; } try{ await db.collection("packs").doc(curPack).delete(); packs.delete(curPack); curPack=null; render(); toast("List deleted"); }catch(_){ toast("Couldn't delete"); } return; }
   if(a==="export") return download("inventory.csv",toCSV());
