@@ -129,7 +129,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 {
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/,"");
 const ZONES = {WLD:["Weld world","#d62828"],WOD:["Wood world","#8a5a2b"],CNC:["CNC world","#6a4c93"],MAT:["Raw materials","#6b7280"],BLD:["Build floor","#1d6fd8"],SML:["Small parts","#0f8b8d"],RNT:["Rentals","#f26419"],ARC:["Long-term storage","#475569"],RCV:["Receiving","#2a9d55"],OUT:["Load-out","#c99700"],GVY:["Giveaways","#d63384"]};
-const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Fabrication",part:"Small parts",box:"Ropak",misc:"Other",vinyl:"Vinyl",psheet:"Print sheet",ink:"Ink",supply:"Essential"};
+const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Fabrication",part:"Small parts",box:"Ropak",misc:"Other",vinyl:"Vinyl",psheet:"Print sheet",ink:"Ink",supply:"Essential",consum:"Shop consumable",screw:"Screws"};
 const MFORMS = {sheet:"Sheet goods",lumber:"Lumber",metal:"Metal stock",other:"Other"};
 const MTHICK = {sheet:['1/8"','1/4"','3/8"','1/2"','5/8"','3/4"','1"'],lumber:["1x2","1x4","1x6","1x12","2x2","2x4","2x6","2x8","2x12","4x4"],metal:['1" sq tube 16 ga','1" sq tube 11 ga','1.5" sq tube 14 ga','2" sq tube 11 ga','1" angle 1/8"','1/4" flat bar','1/2" round bar'],other:[]};
 const MSIZE = ["4' x 8'","4' x 10'","5' x 5'","5' x 10'","2' x 4'","Partial sheet"], MLEN = ["8'","10'","12'","16'","20'","24'","Offcut"];
@@ -179,7 +179,7 @@ function label(code, big){
   const nm = parts.length===4 ? ["zone","section","shelf","bin"] : parts.length===5 ? ["zone","side","section","shelf","bin"] : ["zone","spot","","",""];
   return `<span class="lab${big?" big":""}">` + parts.map((p,i)=>`<span${i===0?` style="background:${col}"`:""}>${esc(p)}${big?`<small>${nm[i]||""}</small>`:""}</span>`).join("") + `</span>`;
 }
-function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part"||it.kind==="psheet"||it.kind==="ink") && it.min>0 && num(it.qty) <= num(it.min); }
+function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind==="part"||it.kind==="psheet"||it.kind==="ink"||it.kind==="screw") && it.min>0 && num(it.qty) <= num(it.min); }
 /* rentals: it.outs = {job: count} */
 const rTot=it=>Math.max(1,num(it.qty));
 function rOuts(it){ if(it.outs&&typeof it.outs==="object") return {...it.outs}; return it.status==="Out"?{[it.job||"No job"]:rTot(it)}:{}; }
@@ -287,7 +287,7 @@ async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(
 function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){
   $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button><button class="wtf" data-act="whatsin">📷 What the hell is this?</button>`;
-  const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}${k==="vinyl"&&vLowN()?` <span class="cnt">${vLowN()}</span>`:""}</a>`).join("");
+  const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}${k==="vinyl"&&vLowN()?` <span class="cnt">${vLowN()}</span>`:""}${k==="materials"&&mLowN()?` <span class="cnt">${mLowN()}</span>`:""}</a>`).join("");
   const m=$("#main");
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
   m.innerHTML = ({vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
@@ -305,7 +305,7 @@ function resList(list){
   const T=up(q), spot=ADDR.test(T)&&T.length>=3 ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
   return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(i=>rowHtml(i)).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
 }
-const noHome=it=>!["vinyl","psheet","ink","supply"].includes(it.kind)&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
+const noHome=it=>!["vinyl","psheet","ink","supply","consum","screw"].includes(it.kind)&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
 let limboQ="", limboK="";
 function vLimbo(){
   const all=[...items.values()].filter(noHome), qq=limboQ.trim().toLowerCase();
@@ -385,16 +385,16 @@ function inkForm(it){ it=it||{kind:"ink",printer:"HP Latex 365",min:1,color:"#99
 }
 const SUPPLIES=["Blades","Lint-free rags","Frog tape","Blue tape","Squeegees","White gloves"];
 async function supSetup(){ let n=0; for(const nm of SUPPLIES){ if(await saveItem({id:rid(),kind:"supply",name:nm,link:""},"add",{to:"Essentials"})) n++; await new Promise(r=>setTimeout(r,120)); } vOpen.supply=true; render(); toast(`Added ${n}. Tap Add link on each to paste where you order it.`); }
-function supForm(it){ it=it||{kind:"supply"}; const isNew=!it.id;
-  openSheet(`<div class="shead"><h2>${isNew?"Add an essential":"Edit "+esc(it.name)}</h2>${X}</div><form id="spf">
+function supForm(it,kind){ it=it||{kind:kind||"supply"}; const isNew=!it.id, K=it.kind;
+  openSheet(`<div class="shead"><h2>${isNew?(K==="consum"?"Add a shop consumable":"Add an essential"):"Edit "+esc(it.name)}</h2>${X}</div><form id="spf">
   ${fld("sn4","Name",it.name,"",'placeholder="e.g. 45° blades"')}
   ${fld("sl4","Link to order it",it.link,"",'inputmode="url" autocapitalize="off" placeholder="https://…"')}
   ${fld("sk4","Notes or search words",it.keywords,"",'placeholder="e.g. Roland 45°, pack of 5"')}
   <div class="acts"><button class="p" type="submit">Save</button>${isNew?"":`<button type="button" class="g" data-vdel="${esc(it.id)}">Delete</button>`}</div></form>`);
   $("#spf").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("sn4")) return toast("Enter the name");
     let link=v("sl4"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
-    const o={...it,kind:"supply",name:v("sn4"),link,keywords:v("sk4"),id:it.id||rid()};
-    if(await saveItem(o,isNew?"add":"edit",{to:"Essentials"})){ toast("Saved"); closeSheet(); vOpen.supply=true; setView("vinyl"); } };
+    const o={...it,kind:K,name:v("sn4"),link,keywords:v("sk4"),id:it.id||rid()};
+    if(await saveItem(o,isNew?"add":"edit",{to:KINDS[K]})){ toast("Saved"); closeSheet(); if(K==="supply"){ vOpen.supply=true; setView("vinyl"); } else { mOpen[K]=true; setView("materials"); } } };
 }
 function psRow(it){ const sub=[it.thick,it.size,it.use].filter(Boolean).map(esc).join(" · ");
   return `<div class="row" tabindex="0" data-psopen="${esc(it.id)}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${sub}</div></div><div style="text-align:right">${badge(it)}</div></div>`; }
@@ -442,12 +442,44 @@ function rollWhich(){ const all=[...items.values()].filter(i=>i.kind==="vinyl").
   $("#vgo").onclick=async()=>{ const it=items.get($("#vsel").value), n=Math.max(1,Math.floor(num($("#vcnt").value))); const c={...it,rolls:[...vRolls(it),...Array.from({length:n},()=>({level:1,t:Date.now()}))]};
     if(await saveItem(c,"vinyl",{qty:vFmt(vStock(c)),note:`${n} new roll${n>1?"s":""} in`})){ closeSheet(); toast(`${c.name}: ${vFmt(vStock(c))} rolls`); } };
 }
+const SCREW_TYPES=["Wood","Deck","Drywall","Pocket hole","Sheet metal / self-tapping","Self-drilling (Tek)","Lag","Machine","Concrete (Tapcon)","Cabinet","Trim / finish"];
+const SCREW_LEN=['1/2"','5/8"','3/4"','1"','1-1/4"','1-1/2"','1-5/8"','2"','2-1/2"','3"','3-1/2"','4"','5"','6"'];
+const SCREW_GA=["#6","#8","#10","#12","#14","1/4\"","5/16\"","3/8\""];
+const SCREW_DR=["Phillips","Square","Torx / star","Hex","Slotted"];
+let matQ="", mOpen={};
+const sel=(id,lab,opts,val,other)=>`<div><label for="${id}">${lab}</label><select id="${id}"><option value="">—</option>${opts.map(o=>`<option ${o===val?"selected":""}>${esc(o)}</option>`).join("")}${val&&!opts.includes(val)?`<option selected>${esc(val)}</option>`:""}</select></div>`;
+function screwName(i){ return [i.length,i.gauge,i.stype,"screws"].filter(Boolean).join(" ")+(i.drive?` (${i.drive})`:""); }
+function screwForm(it){ it=it||{kind:"screw"}; const isNew=!it.id;
+  openSheet(`<div class="shead"><h2>${isNew?"Add screws":"Edit screws"}</h2>${X}</div><form id="scf">
+  <div class="grid2">${sel("st5","Type",SCREW_TYPES,it.stype)}${sel("sl5","Length",SCREW_LEN,it.length)}</div>
+  <div class="grid2">${sel("sg5","Size / gauge",SCREW_GA,it.gauge)}${sel("sd5","Drive",SCREW_DR,it.drive)}</div>
+  ${fld("sf5","Finish or notes",it.keywords,"",'placeholder="e.g. exterior, black, coarse thread, GRK"')}
+  <div class="grid2">${fld("sq5","Boxes on hand (optional)",it.qty??"","number",'inputmode="numeric" min="0"')}${fld("sm5","Alert me at (boxes)",it.min??"","number",'inputmode="numeric" min="0"')}</div>
+  ${fld("sk5","Link to order",it.link,"",'inputmode="url" autocapitalize="off" placeholder="https://…"')}
+  <div class="acts"><button class="p" type="submit">Save</button>${isNew?"":`<button type="button" class="g" data-vdel="${esc(it.id)}">Delete</button>`}</div></form>`);
+  $("#scf").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("st5")||!v("sl5")) return toast("Pick the type and length");
+    let link=v("sk5"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
+    const o={...it,kind:"screw",stype:v("st5"),length:v("sl5"),gauge:v("sg5"),drive:v("sd5"),keywords:v("sf5"),qty:v("sq5")===""?null:num(v("sq5")),min:v("sm5")===""?null:num(v("sm5")),unit:"boxes",link,id:it.id||rid()};
+    o.name=screwName(o); if(await saveItem(o,isNew?"add":"edit",{to:"Screws"})){ toast("Saved"); closeSheet(); mOpen.screw=true; setView("materials"); } };
+}
+function supRow(i){ return `<div class="suprow${i.need?" need":""}"><div class="lr-t" data-supopen="${esc(i.id)}"><b>${esc(i.name)}</b>${i.qty!=null&&i.qty!==""?`<div class="small muted">${esc(i.qty)} ${esc(i.unit||"")}${isLow(i)?" · low":""}</div>`:""}${i.need?`<div class="small" style="color:var(--bad);font-weight:600">Needed</div>`:""}</div><button type="button" class="small${i.need?" p":""}" data-supneed="${esc(i.id)}">${i.need?"Got it":"We're out"}</button>${/^https:\/\//i.test(i.link||"")?`<a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order ↗</a>`:`<button type="button" class="small" data-supopen="${esc(i.id)}">Add link</button>`}</div>`; }
+const mLowN=()=>[...items.values()].filter(i=>((i.kind==="material"||i.kind==="part")&&isLow(i))||((i.kind==="consum"||i.kind==="screw")&&(i.need||isLow(i)))).length;
 function vMat(){
-  const m=[...items.values()].filter(i=>i.kind==="material"||i.kind==="part"), low=m.filter(isLow), z={};
-  m.forEach(i=>{ const k=i.kind==="part"?"Small parts":MFORMS[i.mform]||"Other"; (z[k] ||= []).push(i); });
-  return `<h2>Materials</h2><p class="muted">Raw materials and small parts, grouped by type. Tap − as you use them so the counts stay right.</p>
-  ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc(i.name)).join(", ")}</div>`:""}
-  ${["Sheet goods","Lumber","Metal stock","Other","Small parts"].filter(k=>z[k]).map(k=>`<h3>${esc(k)}</h3>${z[k].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}</div>`).join("")}`).join("") || `<div class="empty">No materials yet. Tap Add item and pick Material.</div>`}`;
+  const q=matQ.trim().toLowerCase(), words=q.split(/\s+/).filter(w=>w&&!STOP.has(w)).map(stem), hit=i=>!q||words.every(w=>hay(i).includes(w)||String(i.stype||"").toLowerCase().includes(w));
+  const all=[...items.values()], by=f=>all.filter(f).sort((a,b)=>a.name.localeCompare(b.name));
+  const groups=[["sheet","Sheet goods","plywood, MDF, acrylic",by(i=>i.kind==="material"&&i.mform==="sheet")],["lumber","Lumber","2x4s, boards",by(i=>i.kind==="material"&&i.mform==="lumber")],["metal","Metal stock","tube, angle, flat bar",by(i=>i.kind==="material"&&i.mform==="metal")],["other","Other materials","",by(i=>i.kind==="material"&&!["sheet","lumber","metal"].includes(i.mform))],["part","Small parts","",by(i=>i.kind==="part")]];
+  const screws=by(i=>i.kind==="screw").sort((a,b)=>String(a.stype).localeCompare(b.stype)||SCREW_LEN.indexOf(a.length)-SCREW_LEN.indexOf(b.length)), cons=by(i=>i.kind==="consum");
+  const low=[...groups.flatMap(g=>g[3]).filter(isLow),...cons.filter(i=>i.need||isLow(i)),...screws.filter(i=>i.need||isLow(i))];
+  const amt=i=>i.need?"marked as needed":num(i.qty)+" "+gUnit(i)+" left";
+  const lowRow=i=>`<div class="lowrow"><span class="inkdot" style="background:var(--bad)"></span><div class="lr-t" data-lowopen="${esc(i.id)}"><b>${esc(i.name)}</b><div class="small muted">${esc(KINDS[i.kind])} · ${esc(amt(i))}</div></div>${/^https:\/\//i.test(i.link||"")?`<a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order ↗</a>`:`<span class="small muted">no link</span>`}</div>`;
+  const sec=(key,title,sub,list,html,nLow)=>{ const m=list.filter(hit).length, open=mOpen[key]||(q&&m>0); return `<div class="vsec${open?" open":""}"><button type="button" class="vsh" data-msec="${key}"><span><b>${title}</b> <span class="muted small">${[list.length||"",sub].filter(Boolean).join(" · ")}</span></span><span>${nLow?`<span class="tag low">${nLow} low</span> `:""}<span class="chev">${open?"▾":"▸"}</span></span></button>${open?`<div class="vsb">${html}</div>`:""}</div>`; };
+  const matRows=L=>L.filter(hit).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}${(isLow(i)&&/^https:\/\//i.test(i.link||""))?`<div class="vact" style="padding:6px 12px"><span class="small" style="color:var(--bad);font-weight:600">Running low</span><a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order more ↗</a></div>`:""}</div>`).join("");
+  return `<h2>Materials</h2>
+  ${low.length?`<div class="lowbox"><h3>⚠️ Running low <span class="muted small">${low.length}</span></h3>${low.map(lowRow).join("")}</div>`:`<div class="note">✓ Nothing is running low.</div>`}
+  <input id="mq" type="search" placeholder="Find a material, e.g. 3/4 ply, 2x4, wood glue, 1-1/4 wood screw" value="${esc(matQ)}" style="margin:10px 0">
+  ${groups.map(([k,t,sub,L])=>sec(k,t,sub,L,(matRows(L)||`<div class="empty">${L.length?"Nothing matches.":"None yet."}</div>`)+`<div class="acts"><button data-newmat="${k}">+ Add ${k==="part"?"small part":t.toLowerCase().replace(/s$/,"")}</button></div>`,L.filter(isLow).length)).join("")}
+  ${sec("screw","Screws","by type and length",screws,(screws.filter(hit).map(supRow).join("")||`<div class="empty">${screws.length?"Nothing matches.":"No screws yet. Add them as you go."}</div>`)+`<div class="acts"><button class="p" data-act="newscrew">+ Add screws</button></div>`,screws.filter(i=>i.need||isLow(i)).length)}
+  ${sec("consum","Shop consumables","wood glue, VHB, sandpaper",cons,(cons.filter(hit).map(supRow).join("")||`<div class="empty">${cons.length?"Nothing matches.":"None yet. Add wood glue, 3M VHB, sandpaper and the like as you go."}</div>`)+`<div class="acts"><button class="p" data-act="newconsum">+ Add a consumable</button></div>`,cons.filter(i=>i.need||isLow(i)).length)}`;
 }
 function vRentals(){
   const r=[...items.values()].filter(i=>i.kind==="rental"), out=r.filter(i=>rOutN(i)>0), rep=r.filter(i=>i.status==="Repair"||num(i.broken)>0), nb=r.reduce((a,i)=>a+num(i.broken)+(i.status==="Repair"&&!num(i.broken)?1:0),0);
@@ -730,7 +762,7 @@ function openSheet(html){ sheet=true; $("#ov").innerHTML=`<div class="veil" data
 function closeSheet(){ sheet=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
 const X=`<button class="g" data-close="1" aria-label="Close">Close</button>`;
 function openItem(id){
-  const it=items.get(id); if(!it) return toast("Item not found"); if(it.kind==="vinyl") return vinylForm(it); if(it.kind==="psheet") return psForm(it); if(it.kind==="ink") return inkForm(it); if(it.kind==="supply") return supForm(it);
+  const it=items.get(id); if(!it) return toast("Item not found"); if(it.kind==="vinyl") return vinylForm(it); if(it.kind==="psheet") return psForm(it); if(it.kind==="ink") return inkForm(it); if(it.kind==="supply"||it.kind==="consum") return supForm(it); if(it.kind==="screw") return screwForm(it);
   const hist=logs.filter(l=>l.item===id).slice(0,6);
   let acts=`<button class="p" data-act="move">Move</button>`;
   if(it.kind==="rental") acts = `${rAvail(it)>0?`<button class="p" data-act="checkout">Check out to job</button>`:""}${rOutN(it)>0?`<button class="${rAvail(it)>0?"":"p"}" data-act="checkin">Check in</button>`:""}<button data-act="move">Move</button>${it.status==="Repair"?`<button data-act="checkin">Back from repair</button>`:""}`;
@@ -893,6 +925,8 @@ document.addEventListener("click", async e=>{
   const qp=e.target.closest("[data-qp]"); if(qp){ const i=$("#a4"), mx=num(i.max)||1; i.value=qp.dataset.qp==="all"?mx:Math.min(mx,Math.max(1,num(i.value)+ +qp.dataset.qp)); return; }
   const rl=e.target.closest("[data-roll]"); if(rl) return rollPick(rl.dataset.vid,+rl.dataset.roll);
   const va=e.target.closest("[data-vadd]"); if(va) return addRoll(va.dataset.vadd);
+  const ms=e.target.closest("[data-msec]"); if(ms){ const k=ms.dataset.msec; const was=ms.parentElement.classList.contains("open"); mOpen[k]=!was; if(was&&matQ.trim()) matQ=""; render(); return; }
+  const nm=e.target.closest("[data-newmat]"); if(nm){ const k=nm.dataset.newmat; return editForm(k==="part"?{kind:"part"}:{kind:"material",mform:k}); }
   const vs=e.target.closest("[data-vsec]"); if(vs){ const k=vs.dataset.vsec; vOpen[k]=!(vOpen[k]||(vinylQ.trim()&&vs.parentElement.classList.contains("open"))); if(!vOpen[k]&&vinylQ.trim()) vinylQ=""; render(); return; }
   const so=e.target.closest("[data-supopen]"); if(so) return supForm(items.get(so.dataset.supopen));
   const sn=e.target.closest("[data-supneed]"); if(sn){ const c={...items.get(sn.dataset.supneed)}; c.need=!c.need; sn.disabled=true; if(await saveItem(c,"supply",{note:c.need?"marked as needed":"restocked"})) toast(c.need?`${c.name} added to Running low`:`${c.name} restocked`); return; }
@@ -951,6 +985,8 @@ document.addEventListener("click", async e=>{
   if(a==="newpsheet") return psForm();
   if(a==="newink") return inkForm();
   if(a==="newsupply") return supForm();
+  if(a==="newconsum") return supForm(null,"consum");
+  if(a==="newscrew") return screwForm();
   if(a==="supsetup"){ t.disabled=true; return supSetup(); }
   if(a==="inksetup"){ t.disabled=true; return inkSetup(); }
   if(a==="vinylroll") return rollWhich();
@@ -985,7 +1021,7 @@ document.addEventListener("submit", async e=>{ const f=e.target.closest("[data-q
   const it={id:rid(),kind:"misc",name,loc:bx.tag,keywords:"",notes:""}; if(q) it.qty=Math.max(1,Math.floor(num(q))), it.unit="";
   f.querySelector("button").disabled=true; if(await saveItem(it,"add",{to:bx.tag})){ toast(`Added ${name} to ${bx.tag}`); openItem(bx.id); setTimeout(()=>$("#qn")?.focus(),50); } else f.querySelector("button").disabled=false; }, true);
 document.addEventListener("change", async e=>{ if(e.target.id==="fbx"){ const v=e.target.value, fl=$("#fl"); fl.value=v; $("#spv").innerHTML=v?"📦 "+esc(v):""; document.querySelectorAll(".spot select:not(#fbx)").forEach(x=>x.value=""); return; } if(e.target.id==="lfmt"){ localStorage.setItem("lfmt",e.target.value); toast("Label printer saved on this device"); return; } if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
-document.addEventListener("input", e=>{ if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
+document.addEventListener("input", e=>{ if(e.target.id==="mq"){ matQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#mq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
