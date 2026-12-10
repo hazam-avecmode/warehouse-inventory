@@ -1,6 +1,6 @@
 {
-  "name": "Warehouse Inventory",
-  "short_name": "Inventory",
+  "name": "AvecMode Inventory",
+  "short_name": "AvecMode",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

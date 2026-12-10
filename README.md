@@ -1,4 +1,4 @@
-# Warehouse Inventory
+# AvecMode Inventory
 
 A phone-friendly inventory website for the warehouse. Find anything by name, tag or spot, scan QR labels and barcodes with the phone camera, move items, check rentals out and in by job, log giveaway pulls by the case, build packing lists, and see everything on a floor map. It installs on phones like an app ("Add to Home Screen").
 
