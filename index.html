@@ -91,6 +91,12 @@ button.small{min-height:32px;padding:0 6px;font-size:14px}
 .spotsel{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));gap:0 8px}.spotsel label{margin-top:4px}
 .chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px;margin:14px 0 0}.chk input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
 @media(max-width:600px){.spotsel{grid-template-columns:repeat(4,minmax(0,1fr))}.spotsel>div:first-child{grid-column:1/-1}}
+.gv{margin-bottom:12px}.gv .row{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.step{display:flex;gap:6px;align-items:stretch;padding:8px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:var(--card)}
+.step button{min-width:48px;padding:0 10px;font-size:18px}.step .qv{flex:1;display:flex;align-items:center;gap:6px;margin:0;color:var(--ink)}
+.step input{text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px;padding:4px}.step .qv span{font-size:14px;color:var(--mut);white-space:nowrap}
+.step.big{border:1px solid var(--line);border-radius:12px;margin:12px 0}.step.big input{font-size:30px;min-height:54px}.step.big button{min-height:54px;font-size:20px}
+@media(max-width:420px){.step button{min-width:40px;padding:0 6px}.step .qv span{font-size:12px}}
 @media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.bar h1{padding:0 70px}h2{font-size:28px}}
 </style>
 </head>
@@ -119,6 +125,8 @@ const MTHICK = {sheet:['1/8"','1/4"','3/8"','1/2"','5/8"','3/4"','1"'],lumber:["
 const MSIZE = ["4' x 8'","4' x 10'","5' x 5'","5' x 10'","2' x 4'","Partial sheet"], MLEN = ["8'","10'","12'","16'","20'","24'","Offcut"];
 function matSpec(it){ if(it.kind!=="material"||!it.mform) return ""; return [MFORMS[it.mform], it.thick, it.mform==="sheet"?it.size:it.length].filter(Boolean).join(" · "); }
 const CLIENTS = ["Tito's","Verdadero","Aguasol"];
+const GUNITS = ["units","bundles","cases","boxes","kits"];
+const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : "");
 const FORM_KINDS = ["rental","material","giveaway","build"];
 const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F"};
 const TABS = [["map","Map"],["materials","Materials"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
@@ -145,7 +153,7 @@ function isLow(it){ return (it.kind==="giveaway"||it.kind==="material"||it.kind=
 function badge(it){
   if(it.kind==="rental"){ const s=it.status||"In"; return `<span class="tag ${s==="Out"?"out":s==="Repair"?"rep":"in"}">${esc(s)}${s==="Out"&&it.job?" · "+esc(it.job):""}</span>`; }
   if(it.kind==="build") return `<span class="tag">${esc(it.status||"In progress")}</span>`;
-  if(it.qty!=null && it.qty!=="") return `<span class="tag${isLow(it)?" low":""}">${esc(it.qty)} ${esc(it.unit|| (it.kind==="giveaway"?"cases":""))}${isLow(it)?" · low":""}</span>`;
+  if(it.qty!=null && it.qty!=="") return `<span class="tag${isLow(it)?" low":""}">${esc(it.qty)} ${esc(gUnit(it))}${isLow(it)?" · low":""}</span>`;
   return "";
 }
 function rowHtml(it){
@@ -265,11 +273,23 @@ function vRentals(){
 function vGive(){
   const g=[...items.values()].filter(i=>i.kind==="giveaway"), low=g.filter(isLow), cl={};
   g.forEach(i=>(cl[i.client||"No client"] ||= []).push(i));
-  return `<h2>Giveaways</h2><p class="muted">Counted by the case. Every pull is logged with who took it and what it was for.</p>
+  return `<h2>Giveaways</h2><p class="muted">Stored on pallets. Tap − or + to change a count, or type the number. Every change is logged with who made it.</p>
   ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc(i.client+" · "+(i.campaign||i.name))).join(", ")}</div>`:""}
-  ${Object.keys(cl).sort().map(c=>`<h3>${esc(c)}</h3>${cl[c].map(rowHtml).join("")}`).join("") || `<div class="empty">No giveaway campaigns yet. Add one as a Giveaway item.</div>`}
+  ${Object.keys(cl).sort().map(c=>`<h3>${esc(c)}</h3>${cl[c].sort((a,b)=>String(a.campaign||a.name).localeCompare(b.campaign||b.name)).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}</div>`).join("")}`).join("") || `<div class="empty">No giveaway campaigns yet. Add one as a Giveaway item.</div>`}
   <div class="acts"><button class="p" data-act="newgive">+ New campaign</button></div>`;
 }
+const pendQ={}, pendT={};
+function stepper(it,big){ const q=num(it.qty)+(pendQ[it.id]||0);
+  return `<div class="step${big?" big":""}" data-sid="${esc(it.id)}"><button type="button" data-q="-10" aria-label="Minus 10">−10</button><button type="button" data-q="-1" aria-label="Minus 1">−</button>
+  <label class="qv"><input type="number" inputmode="numeric" data-qin="${esc(it.id)}" value="${esc(q)}" aria-label="Quantity of ${esc(it.name)}"><span>${esc(gUnit(it))}</span></label>
+  <button type="button" data-q="1" aria-label="Plus 1">+</button><button type="button" data-q="10" aria-label="Plus 10">+10</button></div>`; }
+function bumpQty(id,n){ const it=items.get(id); if(!it) return; const cur=num(it.qty)+(pendQ[id]||0); if(cur+n<0) n=-cur; pendQ[id]=(pendQ[id]||0)+n;
+  document.querySelectorAll(`[data-qin="${CSS.escape(id)}"]`).forEach(e=>e.value=num(it.qty)+pendQ[id]);
+  clearTimeout(pendT[id]); pendT[id]=setTimeout(()=>commitQty(id),900); }
+async function commitQty(id){ const d=pendQ[id]||0; delete pendQ[id]; if(!d) return; const it={...items.get(id)}; it.qty=Math.max(0,num(it.qty)+d);
+  if(await saveItem(it,d<0?"pull":"receive",{qty:Math.abs(d)})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
+async function setQty(id,v){ const it={...items.get(id)}; if(v===""||num(v)===num(it.qty)) return; clearTimeout(pendT[id]); delete pendQ[id]; it.qty=Math.max(0,num(v));
+  if(await saveItem(it,"count",{qty:it.qty})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
 function vLog(){
   return `<h2>Activity</h2><p class="muted">The latest 150 changes, newest first.</p>` + (logs.length ? logs.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("") : `<div class="empty">Nothing logged yet.</div>`);
 }
@@ -450,13 +470,13 @@ function openItem(id){
   const hist=logs.filter(l=>l.item===id).slice(0,6);
   let acts=`<button class="p" data-act="move">Move</button>`;
   if(it.kind==="rental") acts = it.status==="Out" ? `<button class="p" data-act="checkin">Check in</button><button data-act="move">Move</button>` : `<button class="p" data-act="checkout">Check out to job</button><button data-act="move">Move</button>${it.status!=="Repair"?`<button data-act="repair">Needs repair</button>`:`<button data-act="checkin">Back from repair</button>`}`;
-  if(it.kind==="giveaway") acts=`<button class="p" data-act="pull">Pull cases</button><button data-act="receive">Receive cases</button><button data-act="count">Fix count</button><button data-act="move">Move</button>`;
+  if(it.kind==="giveaway") acts=`<button class="p" data-act="pull">Log a pull</button><button data-act="receive">Receive more</button><button data-act="move">Move</button>`;
   if(it.kind==="material"||it.kind==="part") acts+=`<button data-act="count">Update count</button>`;
   if(it.kind==="build") acts+=["In progress","Ready","Shipped"].filter(s=>s!==(it.status||"In progress")).map(s=>`<button data-status="${s}">Mark ${s}</button>`).join("");
   const dlx=[["Kind",KINDS[it.kind]],["Material",it.kind==="material"&&it.mform?MFORMS[it.mform]:""],["Thickness",it.thick],["Size",it.mform==="sheet"?it.size:""],["Length",it.mform!=="sheet"?it.length:""],["Tag",it.tag],["Home spot",it.kind==="rental"&&it.home!==it.loc?it.home:""],["Job",it.job],["Client",it.client],["Campaign",it.campaign],["Per case",it.perCase],["Reorder at",it.min?it.min+" "+(it.unit||(it.kind==="giveaway"?"cases":"")):""],["Keywords",it.keywords],["Notes",it.notes],["Last change",it.updatedAt?ago(it.updatedAt)+(it.updatedBy?" by "+who(it.updatedBy):""):""]].filter(r=>r[1]);
   openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
   <div class="where"><div>${label(it.loc,true)}${it.loc&&ZONES[up(it.loc).split("-")[0]]?`<p class="small muted">${esc(ZONES[up(it.loc).split("-")[0]][0])}</p>`:""}</div>${it.loc?mapSvg(it.loc,true):""}</div>
-  ${it.kind==="giveaway"||((it.kind==="material"||it.kind==="part")&&it.qty!=null)?`<p><span class="qty">${esc(it.qty??0)}</span> ${esc(it.unit||(it.kind==="giveaway"?"cases on hand":"on hand"))}</p>`:""}
+  ${it.kind==="giveaway"?stepper(it,true):((it.kind==="material"||it.kind==="part")&&it.qty!=null)?`<p><span class="qty">${esc(it.qty??0)}</span> ${esc(it.unit||"on hand")}</p>`:""}
   <div class="acts" data-item="${esc(id)}">${acts}</div><div id="actform" data-item="${esc(id)}"></div>
   <dl>${dlx.map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</dl>
   ${hist.length?`<h3>History</h3>${hist.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("")}`:""}
@@ -472,9 +492,9 @@ function fld(id,lab,val,type,extra){ return `<div><label for="${id}">${lab}</lab
 function nextTag(kind){ const P=TAGP[kind]||"M", re=new RegExp("^"+P+"-(\\d+)$"); let m=0; for(const i of items.values()){ const x=String(i.tag||"").match(re); if(x) m=Math.max(m,+x[1]); } return P+"-"+String(m+1).padStart(4,"0"); }
 const rng=(a,b,w)=>{ const o=[]; for(let i=a;i<=b;i++) o.push(w?String(i).padStart(w,"0"):String(i)); return o; };
 const SPOT=[["sz","Zone",Object.keys(ZONES)],["sb","Section",LET.split("")],["sl","Shelf",rng(1,3)],["sp","Bin",["L","M","R"]]];
-function spotPicker(loc){
+function spotPicker(loc,kind){
   const p=up(loc).split("-");
-  return `<fieldset class="spot"><legend>Where it's stored</legend><div class="spotsel">${SPOT.map(([id,lab,opts],i)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-spotpart="1"><option value="">${i?"–":"Pick"}</option>${opts.map(o=>`<option ${p[i]===o?"selected":""} value="${o}">${i===0?o+" · "+ZONES[o][0]:o}</option>`).join("")}</select></div>`).join("")}</div>
+  return `<fieldset class="spot"><legend>Where it's stored</legend>${kind==="giveaway"?`<div class="small muted" style="margin:4px 0 6px">Giveaway pallets</div><div class="chips">${["GVY-1","GVY-2","GVY-3"].map(c=>`<button type="button" class="${up(loc)===c?"on":""}" data-pallet="${c}">${c}</button>`).join("")}</div><div class="small muted" style="margin-bottom:4px">Or pick a rack spot:</div>`:""}<div class="spotsel">${SPOT.map(([id,lab,opts],i)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-spotpart="1"><option value="">${i?"–":"Pick"}</option>${opts.map(o=>`<option ${p[i]===o?"selected":""} value="${o}">${i===0?o+" · "+ZONES[o][0]:o}</option>`).join("")}</select></div>`).join("")}</div>
   <div class="inline" style="margin-top:6px">${fld("fl","Spot address",loc,"",'placeholder="RNT-C-2-L" autocapitalize="characters"')}<button type="button" data-scanto="fl">Scan spot</button></div>
   <div id="spv" class="small" style="margin-top:8px">${loc?label(loc):'<span class="muted">Pick the rack above, or scan the spot label. Floor spots can be typed, like BLD-1.</span>'}</div></fieldset>`;
 }
@@ -492,10 +512,10 @@ function editForm(it){
     return fld("fth",mf==="sheet"?"Thickness":mf==="lumber"?"Size (nominal)":mf==="metal"?"Profile and gauge":"Thickness or profile",it.thick,"",'list="dlth" placeholder="Pick or type"')+dl("dlth",MTHICK[mf])+
       (mf==="sheet"?fld("fsz","Sheet size",it.size,"",'list="dlsz" placeholder="4\' x 8\'"')+dl("dlsz",MSIZE):fld("flen","Length",it.length,"",'list="dllen" placeholder="8\'"')+dl("dllen",MLEN)); })()}</div>`
   :fld("fn","Item name",it.name,"",'required placeholder="What people call it"')}
-  ${spotPicker(it.loc||"")}
+  ${spotPicker(it.loc||(k==="giveaway"?"GVY-1":""),k)}
   <div class="grid2">${fld("ft","Item tag (printed on the barcode)",it.tag||nextTag(k),"",'autocapitalize="characters"')}${k==="build"?fld("fj","Job number",it.job):""}
   
-  ${k==="giveaway"||k==="material"||k==="part"?fld("fq",k==="giveaway"?"Cases on hand":"Quantity",it.qty,"number",'inputmode="decimal"')+(k!=="giveaway"?fld("fu","Unit",it.unit,"",'placeholder="sheets, boxes, ft"'):fld("fpc","Units per case",it.perCase,"number"))+fld("fm","Flag when at or below",it.min,"number",'inputmode="decimal"'):""}</div>
+  ${k==="giveaway"||k==="material"||k==="part"?fld("fq",k==="giveaway"?"Quantity on hand":"Quantity",it.qty,"number",'inputmode="numeric"')+(k!=="giveaway"?fld("fu","Unit",it.unit,"",'placeholder="sheets, boxes, ft"'):`<div><label for="fu">Counted in</label><select id="fu">${GUNITS.map(u=>`<option ${u===gUnit(it)?"selected":""}>${u}</option>`).join("")}</select></div>`+fld("fpc","Items per bundle (optional)",it.perCase,"number"))+fld("fm","Flag when at or below",it.min,"number",'inputmode="decimal"'):""}</div>
   ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
   <label for="fo">Notes</label><textarea id="fo" rows="2">${esc(it.notes||"")}</textarea>
   ${it.id?"":`<label class="chk"><input type="checkbox" id="fpl" checked> Print a barcode label after saving</label>`}
@@ -534,8 +554,8 @@ function actForm(id,act){
     checkout:fld("a1","Job number or event","",""),
     checkin:`<div class="inline">${fld("a1","Put back at",it.home||it.loc,"",'autocapitalize="characters"')}${sc("a1")}</div>`,
     repair:fld("a1","What's wrong","",""),
-    pull:`<div class="grid2">${fld("a1","Cases taken","1","number",'inputmode="decimal"')}${fld("a2","For (ambassador or event)","","")}</div>`,
-    receive:fld("a1","Cases received","","number",'inputmode="decimal"'),
+    pull:`<div class="grid2">${fld("a1","How many taken","1","number",'inputmode="numeric"')}${fld("a2","For (ambassador or event)","","")}</div>`,
+    receive:fld("a1","How many received","","number",'inputmode="numeric"'),
     count:fld("a1","Counted on hand",it.qty??"","number",'inputmode="decimal"')}[act];
   box.innerHTML=`<form id="af" data-act2="${act}" class="note">${f}<div class="acts"><button class="p" type="submit">Save</button><button type="button" class="g" data-cancel="1">Cancel</button></div></form>`;
   const i=$("#a1"); if(i){ i.focus(); i.select&&i.select(); }
@@ -555,6 +575,9 @@ function confirmOver(it,n){ toast(`Only ${num(it.qty)} on hand. Fix the count fi
 
 /* ---------- events ---------- */
 document.addEventListener("click", async e=>{
+  const q=e.target.closest("[data-q]"); if(q){ return bumpQty(q.closest("[data-sid]").dataset.sid, +q.dataset.q); }
+  const pl=e.target.closest("[data-pallet]"); if(pl){ const el=$("#fl"); el.value=pl.dataset.pallet; el.dispatchEvent(new Event("input",{bubbles:true})); document.querySelectorAll("[data-pallet]").forEach(b=>b.classList.toggle("on",b===pl)); return; }
+  if(e.target.closest(".step")) return;
   const t=e.target.closest("[data-pack],[data-tick],[data-repick],[data-pickit],[data-tab],[data-open],[data-spot],[data-kind],[data-act],[data-close],[data-newat],[data-scanto],[data-status],[data-cancel]"); if(!t) return;
   if(t.dataset.close && e.target!==t && !e.target.closest("button[data-close]")) return;
   if(t.dataset.tab){ e.preventDefault(); if(t.dataset.tab==="pack") curPack=null; setView(t.dataset.tab); if(t.dataset.tab==="find") $("#q")?.focus(); return; }
@@ -574,7 +597,7 @@ document.addEventListener("click", async e=>{
   const a=t.dataset.act;
   if(a==="scan") return scan(null);
   if(a==="new") return editForm({kind:FORM_KINDS.includes(kindF)?kindF:"material"});
-  if(a==="newgive") return editForm({kind:"giveaway",loc:"GVY-"});
+  if(a==="newgive") return editForm({kind:"giveaway"});
   if(a==="scanout"||a==="scanin") return scan(txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); openItem(r.item.id); actForm(r.item.id,a==="scanout"?"checkout":"checkin"); });
   if(a==="scanhere"){ const code=t.dataset.spot2; return scan(async txt=>{ const r=resolve(txt); if(!r||!r.item) return toast("That code isn't a known item"); const it={...r.item},from=it.loc; it.loc=code; if(it.kind==="rental"&&it.status!=="Out") it.home=code; if(await saveItem(it,"move",{from,to:code})){ toast("Moved "+it.name); openSpot(code);} }); }
   if(["move","checkout","checkin","repair","pull","receive","count"].includes(a)) return actForm(id,a);
@@ -595,12 +618,13 @@ document.addEventListener("click", async e=>{
   if(a==="clearsamples"){ if(!t.dataset.sure){ t.dataset.sure=1; t.textContent="Tap again to remove samples"; return; } for(const i of [...items.values()].filter(i=>i.sample)){ try{ await db.collection("items").doc(i.id).delete(); items.delete(i.id);}catch(_){} } toast("Samples removed"); render(); }
 });
 document.addEventListener("keydown", e=>{
+  if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.qin){ e.preventDefault(); return e.target.blur(); }
   if(e.key==="Escape"&&stopScan) return stopScan();
   if(e.key==="Escape"&&sheet) return closeSheet();
   if(e.key==="Enter"&&e.target.classList.contains("row")) return e.target.click();
   if(e.key==="Enter"&&e.target.id==="q"){ const r=resolve(e.target.value); if(r&&(r.item||r.spot)){ e.preventDefault(); e.target.value=""; q=""; $("#res").innerHTML=resList(search("")); go(r.item?(r.item.tag||"item-"+r.item.id):r.spot); } }
 });
-document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
+document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.qin) return setQty(e.target.dataset.qin,e.target.value); if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
 document.addEventListener("input", e=>{ if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
