@@ -53,7 +53,7 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .big small{font:500 11px Barlow,sans-serif;opacity:.7;padding:4px 0 6px}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
 .tag.out{background:var(--acc);color:#fff;border-color:var(--acc)}.tag.low,.tag.rep{background:var(--bad);color:#fff;border-color:var(--bad)}.tag.in{color:var(--ok)}
-.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.lim{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.lim .row{flex:1;margin:0}.lim>button{flex:none;padding:0 14px}#tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;text-align:center}.repnote{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;margin:-4px 0 12px;border-left:4px solid var(--bad);background:var(--card);border-radius:0 10px 10px 0}.repnote button{min-height:40px;padding:0 14px}.qp{margin:4px 0 10px}.qp .rstep{gap:6px;margin-top:4px}.qp input{width:80px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px}.qp [data-qp="all"]{font-size:14px;min-width:0;padding:0 12px}.rstep button{min-width:48px;min-height:44px;font-size:20px}.rstep .qty{min-width:28px;text-align:center}
+.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.lim{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.lim .row{flex:1;margin:0}.lim>button{flex:none;padding:0 14px}#tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;text-align:center}.rtl{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.rtl input{width:96px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:48px}details.past{margin:8px 0}details.past summary{cursor:pointer;padding:6px 0}.repnote{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;margin:-4px 0 12px;border-left:4px solid var(--bad);background:var(--card);border-radius:0 10px 10px 0}.repnote button{min-height:40px;padding:0 14px}.qp{margin:4px 0 10px}.qp .rstep{gap:6px;margin-top:4px}.qp input{width:80px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:44px}.qp [data-qp="all"]{font-size:14px;min-width:0;padding:0 12px}.rstep button{min-width:48px;min-height:44px;font-size:20px}.rstep .qty{min-width:28px;text-align:center}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 16px}
 .stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.stat b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}.stat span{font-size:14px;color:var(--mut)}
 .muted{color:var(--mut)}.small{font-size:14px}.empty{padding:28px 16px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:12px}
@@ -321,16 +321,17 @@ function vGive(){
     return `<div class="fest${f.done?" done":""}"><div class="fh"><div><div class="nm">${esc(f.name)}</div><div class="sub">${f.date?esc(new Date(f.date+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"})):"No date yet"}${f.done?" · sent":""}</div></div>
     ${f.done?"":`<button class="small" data-fest="${esc(f.id)}" data-fa="edit">Edit amounts</button>`}</div>
     ${L.length?`<table class="ft"><tbody>${L.map(l=>{ const it=items.get(l.item); if(!it) return ""; const over=!f.done&&planned(it.id)>num(it.qty);
-      return `<tr><td><b>${esc(it.name)}</b><div class="small muted">${esc(it.client||"")}</div></td><td class="r"><b>${esc(l.qty)}</b> ${esc(gUnit(it))}${over?`<div class="small" style="color:var(--bad)">only ${esc(it.qty)} on hand</div>`:""}</td></tr>`; }).join("")}</tbody></table>`:`<p class="small muted">No items yet. Tap Edit amounts.</p>`}
+      const rt=num(l.returned); return `<tr><td><b>${esc(it.name)}</b><div class="small muted">${esc(it.client||"")}</div></td><td class="r"><b>${esc(l.qty)}</b> ${esc(gUnit(it))}${l.sent&&rt?`<div class="small" style="color:var(--ok)">${rt} came back · ${num(l.qty)-rt} used</div>`:""}${over?`<div class="small" style="color:var(--bad)">only ${esc(it.qty)} on hand</div>`:""}</td></tr>`; }).join("")}</tbody></table>`:`<p class="small muted">No items yet. Tap Edit amounts.</p>`}
+    ${f.done?`<div class="acts"><button data-fest="${esc(f.id)}" data-fa="ret">${(f.lines||[]).some(l=>num(l.returned))?"Edit what came back":"Log what came back"}</button></div>`:""}
     ${f.done?"":`<div class="acts"><button class="p" data-fest="${esc(f.id)}" data-fa="send">Mark as sent</button><button class="g" data-fest="${esc(f.id)}" data-fa="del">Delete</button></div>`}</div>`; };
   return `<h2>Giveaways</h2><p class="muted">Plan how many of each item go out to each festival. Marking a festival as sent takes those amounts out of stock.</p>
   ${short.length?`<div class="note"><b>Not enough stock</b> for what's planned: ${short.map(i=>esc(i.name)+" (need "+planned(i.id)+", have "+num(i.qty)+")").join(", ")}</div>`:""}
   <div class="acts"><button class="p" data-act="newfest">+ New festival</button><button data-act="newgive">+ New giveaway item</button></div>
   <h3>Festivals</h3>${open.map(fcard).join("")||`<div class="empty">No festivals planned yet. Tap New festival.</div>`}
+  ${past.length?`<details class="past"><summary><h3 style="display:inline">Sent festivals</h3> <span class="muted small">${past.length} · log leftovers that came back</span></summary>${past.slice().reverse().map(fcard).join("")}</details>`:""}
   <h3>Stock on pallets</h3><p class="small muted">Tap − or + to change a count, or type the number.</p>
   ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc((i.client?i.client+" · ":"")+i.name)).join(", ")}</div>`:""}
-  ${Object.keys(cl).sort().map(c=>`<h3 class="sm">${esc(c)}</h3>${cl[c].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}${planned(i.id)?`<div class="small muted" style="padding:4px 12px">${planned(i.id)} ${esc(gUnit(i))} planned for festivals</div>`:""}</div>`).join("")}`).join("") || `<div class="empty">No giveaway items yet.</div>`}
-  ${past.length?`<details><summary class="small">Past festivals (${past.length})</summary>${past.map(fcard).join("")}</details>`:""}`;
+  ${Object.keys(cl).sort().map(c=>`<h3 class="sm">${esc(c)}</h3>${cl[c].sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<div class="gv">${rowHtml(i)}${stepper(i)}${planned(i.id)?`<div class="small muted" style="padding:4px 12px">${planned(i.id)} ${esc(gUnit(i))} planned for festivals</div>`:""}</div>`).join("")}`).join("") || `<div class="empty">No giveaway items yet.</div>`}`;
 }
 function festForm(f){
   f=f||{lines:[]}; const g=[...items.values()].filter(i=>i.kind==="giveaway").sort((a,b)=>String(a.client).localeCompare(b.client)||a.name.localeCompare(b.name));
@@ -342,6 +343,17 @@ function festForm(f){
   <div class="acts"><button class="p" type="submit">Save festival</button></div></form>`);
 }
 async function saveFest(f){ try{ await db.collection("packs").doc(f.id).set(JSON.parse(JSON.stringify({...f,id:undefined}))); fests.set(f.id,f); render(); return true; }catch(e){ toast("Couldn't save the festival"); return false; } }
+function retForm(id){
+  const f=fests.get(id), L=(f.lines||[]).map((l,i)=>[l,i]).filter(([l])=>l.sent&&num(l.qty)>0);
+  openSheet(`<div class="shead"><h2>Came back from ${esc(f.name)}</h2>${X}</div><p class="small muted">Enter how many of each came back unused. They go back into stock.</p><form id="rtf">
+  ${L.map(([l,i])=>{ const it=items.get(l.item); if(!it) return ""; return `<div class="rtl"><div><b>${esc(it.name)}</b><div class="small muted">${esc(l.qty)} ${esc(gUnit(it))} sent</div></div><input type="number" inputmode="numeric" min="0" max="${num(l.qty)}" data-ri="${i}" value="${num(l.returned)||""}" placeholder="0" aria-label="${esc(it.name)} came back"></div>`; }).join("")}
+  <div class="acts"><button class="p" type="submit">Save and add back to stock</button></div></form>`);
+  $("#rtf").onsubmit=async ev=>{ ev.preventDefault(); const ff={...f,lines:(f.lines||[]).map(l=>({...l}))}; let n=0;
+    for(const inp of document.querySelectorAll("[data-ri]")){ const l=ff.lines[+inp.dataset.ri], v=Math.min(num(l.qty),Math.max(0,Math.floor(num(inp.value)))), d=v-num(l.returned); if(!d) continue;
+      const it=items.get(l.item); if(!it) continue; const c={...it,qty:Math.max(0,num(it.qty)+d)};
+      if(await saveItem(c,d>0?"returned":"count",d>0?{qty:d,note:f.name}:{qty:c.qty})){ l.returned=v; n++; } await new Promise(r=>setTimeout(r,120)); }
+    if(n){ await saveFest(ff); toast(`Added back to stock for ${n} item${n===1?"":"s"}`); } closeSheet(); };
+}
 async function sendFest(id){
   const f=fests.get(id); let n=0;
   for(const l of f.lines||[]){ if(l.sent||!num(l.qty)) continue; const it=items.get(l.item); if(!it) continue;
@@ -365,7 +377,7 @@ function vLog(){
 }
 function logText(l){
   const n=`<b>${esc(l.name)}</b>`;
-  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair${l.note?" ("+esc(l.note)+")":""}`,fixed:`Fixed ${esc(l.n)}× ${n}${l.note?" ("+esc(l.note)+")":""}`,used:`Used ${esc(l.qty)} of ${n}`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
+  return ({add:`Added ${n} at ${esc(l.to)}`,move:`Moved ${n} from ${esc(l.from||"nowhere")} to ${esc(l.to)}`,out:`Checked out ${l.qty>0?esc(l.qty)+"× ":""}${n} to ${esc(l.job)}`,in:`Checked in ${l.qty>0?esc(l.qty)+"× ":""}${n}${l.job?" from "+esc(l.job):""} at ${esc(l.to)}`,repair:`Sent ${n} to repair`,broken:`${n}: ${esc(l.n)} now need${l.n==1?"s":""} repair${l.note?" ("+esc(l.note)+")":""}`,fixed:`Fixed ${esc(l.n)}× ${n}${l.note?" ("+esc(l.note)+")":""}`,returned:`${esc(l.qty)} ${n} came back${l.note?" from "+esc(l.note):""}`,used:`Used ${esc(l.qty)} of ${n}`,pull:`Pulled ${esc(l.qty)} from ${n}${l.note?" for "+esc(l.note):""}`,receive:`Received ${esc(l.qty)} into ${n}`,count:`Counted ${n}: now ${esc(l.qty)}`,edit:`Edited ${n}`,status:`Marked ${n} ${esc(l.note)}`,delete:`Deleted ${n}`}[l.act]) || `${esc(l.act)} ${n}`;
 }
 function vSetup(){
   return `<h2>Setup</h2>
@@ -727,6 +739,7 @@ document.addEventListener("click", async e=>{
   if(e.target.closest(".step")) return;
   const fb=e.target.closest("[data-fa]"); if(fb){ const id=fb.dataset.fest, fa=fb.dataset.fa;
     if(fa==="edit") return festForm(fests.get(id));
+    if(fa==="ret") return retForm(id);
     if(fa==="send"){ if(!fb.dataset.sure){ fb.dataset.sure=1; fb.textContent="Tap again: take these out of stock"; return; } fb.disabled=true; return sendFest(id); }
     if(fa==="del"){ if(!fb.dataset.sure){ fb.dataset.sure=1; fb.textContent="Tap again to delete"; return; } try{ await db.collection("packs").doc(id).delete(); fests.delete(id); render(); }catch(_){ toast("Couldn't delete"); } return; } }
   const t=e.target.closest("[data-pack],[data-tick],[data-repick],[data-pickit],[data-tab],[data-open],[data-spot],[data-kind],[data-act],[data-close],[data-newat],[data-scanto],[data-status],[data-cancel]"); if(!t) return;
