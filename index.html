@@ -58,10 +58,10 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.stat b{display:block;font:700 34px/1 "Barlow Condensed",sans-serif}.stat span{font-size:14px;color:var(--mut)}
 .muted{color:var(--mut)}.small{font-size:14px}.empty{padding:28px 16px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:12px}
 .veil{position:fixed;inset:0;background:#0008;z-index:10;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:min(760px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px 28px;animation:up .18s ease-out}
+.sheet{background:var(--bg);width:min(760px,100%);max-height:88vh;max-height:calc(100dvh - 56px);overscroll-behavior:contain;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px 28px;animation:up .18s ease-out}
 @keyframes up{from{transform:translateY(30px);opacity:.4}}@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
-@media(min-width:700px){.veil{align-items:center}.sheet{border-radius:18px;max-height:86vh}}
-.shead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+@media(min-width:700px){.veil{align-items:center}.sheet{border-radius:18px;max-height:86vh;max-height:86dvh}}
+.shead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin:-18px -18px 12px;padding:14px 18px 10px;position:sticky;top:-18px;z-index:3;background:var(--bg);border-bottom:1px solid var(--line)}.shead h2{margin:4px 0}.shead>[data-close]{flex:none;min-height:44px;min-width:76px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:700}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.acts button{flex:1 1 140px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12px 0}dt{color:var(--mut);font-size:14px}dd{margin:0}
