@@ -118,6 +118,7 @@ const MFORMS = {sheet:"Sheet goods",lumber:"Lumber",metal:"Metal stock",other:"O
 const MTHICK = {sheet:['1/8"','1/4"','3/8"','1/2"','5/8"','3/4"','1"'],lumber:["1x2","1x4","1x6","1x12","2x2","2x4","2x6","2x8","2x12","4x4"],metal:['1" sq tube 16 ga','1" sq tube 11 ga','1.5" sq tube 14 ga','2" sq tube 11 ga','1" angle 1/8"','1/4" flat bar','1/2" round bar'],other:[]};
 const MSIZE = ["4' x 8'","4' x 10'","5' x 5'","5' x 10'","2' x 4'","Partial sheet"], MLEN = ["8'","10'","12'","16'","20'","24'","Offcut"];
 function matSpec(it){ if(it.kind!=="material"||!it.mform) return ""; return [MFORMS[it.mform], it.thick, it.mform==="sheet"?it.size:it.length].filter(Boolean).join(" · "); }
+const CLIENTS = ["Tito's","Verdadero","Aguasol"];
 const FORM_KINDS = ["rental","material","giveaway","build"];
 const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F"};
 const TABS = [["map","Map"],["materials","Materials"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
@@ -482,6 +483,9 @@ function editForm(it){
   const k=it.kind||"material", kinds=FORM_KINDS.includes(k)?FORM_KINDS:[...FORM_KINDS,k];
   openSheet(`<div class="shead"><h2>${it.id?"Edit item":"Add an item"}</h2>${X}</div><form id="ef" data-id="${esc(it.id||"")}">
   <label for="fk">What kind of item is it?</label><select id="fk">${kinds.map(a=>`<option value="${a}" ${a===k?"selected":""}>${KINDS[a]}</option>`).join("")}</select>
+  ${k==="giveaway"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||CLIENTS[0], isOther=cur&&!known.includes(cur);
+    return `<div class="grid2"><div><label for="fc">Client</label><select id="fc">${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${isOther?"selected":""}>Other client…</option></select>
+    <input id="fco" placeholder="Client name" value="${isOther?esc(cur):""}" style="margin-top:6px" ${isOther?"":"hidden"}></div>`+fld("fg","Campaign",it.campaign,"",'placeholder="Winter tour, SXSW 2027…"')+`</div>`; })():""}
   ${k==="material"?`${fld("fn","Material name",it.name,"",'required placeholder="Baltic birch plywood, MDF, pine, steel square tube…"')}
   <div class="grid2"><div><label for="fmf">What form is it?</label><select id="fmf">${Object.entries(MFORMS).map(([a,b])=>`<option value="${a}" ${a===(it.mform||"sheet")?"selected":""}>${b}</option>`).join("")}</select></div>
   ${(()=>{ const mf=it.mform||"sheet"; const dl=(id,arr)=>`<datalist id="${id}">${arr.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`;
@@ -490,19 +494,20 @@ function editForm(it){
   :fld("fn","Item name",it.name,"",'required placeholder="What people call it"')}
   ${spotPicker(it.loc||"")}
   <div class="grid2">${fld("ft","Item tag (printed on the barcode)",it.tag||nextTag(k),"",'autocapitalize="characters"')}${k==="build"?fld("fj","Job number",it.job):""}
-  ${k==="giveaway"?fld("fc","Client",it.client)+fld("fg","Campaign",it.campaign):""}
+  
   ${k==="giveaway"||k==="material"||k==="part"?fld("fq",k==="giveaway"?"Cases on hand":"Quantity",it.qty,"number",'inputmode="decimal"')+(k!=="giveaway"?fld("fu","Unit",it.unit,"",'placeholder="sheets, boxes, ft"'):fld("fpc","Units per case",it.perCase,"number"))+fld("fm","Flag when at or below",it.min,"number",'inputmode="decimal"'):""}</div>
   ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
   <label for="fo">Notes</label><textarea id="fo" rows="2">${esc(it.notes||"")}</textarea>
   ${it.id?"":`<label class="chk"><input type="checkbox" id="fpl" checked> Print a barcode label after saving</label>`}
   <div class="acts"><button class="p" type="submit">Save item</button></div></form>`);
+  $("#fc")?.addEventListener("change",()=>{ const o=$("#fc").value==="__other"; $("#fco").hidden=!o; if(o) $("#fco").focus(); });
   $("#fmf")?.addEventListener("change",()=>{ const cur=readForm(it); if(!it.tag) delete cur.tag; cur.thick=""; editForm({...it,...cur,mform:$("#fmf").value}); });
   $("#fk").addEventListener("change",()=>{ const nk=$("#fk").value, cur=readForm(it); if(!it.tag) delete cur.tag; editForm({...it,...cur,kind:nk}); });
   $("#fl").addEventListener("input",()=>{ const v=up($("#fl").value); $("#spv").innerHTML=v?label(v):""; const p=v.split("-"); SPOT.forEach(([id],i)=>{ const e=$("#"+id); e.value=[...e.options].some(o=>o.value===p[i])?p[i]:""; }); });
 }
 function readForm(base){
   const v=id=>{ const e=$("#"+id); return e?e.value.trim():undefined; }, o={kind:v("fk"),name:v("fn"),loc:up(v("fl")),keywords:v("fw"),notes:v("fo")};
-  if(v("ft")!==undefined) o.tag=up(v("ft")); if(v("fj")!==undefined) o.job=v("fj"); if(v("fc")!==undefined){o.client=v("fc");o.campaign=v("fg");}
+  if(v("ft")!==undefined) o.tag=up(v("ft")); if(v("fj")!==undefined) o.job=v("fj"); if(v("fc")!==undefined){o.client=v("fc")==="__other"?v("fco"):v("fc");o.campaign=v("fg");}
   if(v("fq")!==undefined){ o.qty=v("fq")===""?null:num(v("fq")); o.min=v("fm")===""?null:num(v("fm")); } if(v("fu")!==undefined) o.unit=v("fu"); if(v("fpc")!==undefined) o.perCase=v("fpc")===""?null:num(v("fpc"));
   if(v("fmf")!==undefined){ o.mform=v("fmf"); o.thick=v("fth")||""; if(v("fsz")!==undefined){ o.size=v("fsz"); o.length=""; } if(v("flen")!==undefined){ o.length=v("flen"); o.size=""; } }
   return o;
