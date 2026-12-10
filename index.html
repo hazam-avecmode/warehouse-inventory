@@ -376,7 +376,7 @@ function vVinyl(){
   const vinHtml=`<div class="acts"><button class="p" data-act="newvinyl">+ New vinyl material</button><button data-act="vinylroll">+ Got a new roll</button></div>
   ${list.map(vinylCard).join("")||`<div class="empty">${all.length?"No vinyl matches that.":"No vinyl yet. Tap New vinyl material and enter it the way it appears on the printer."}</div>`}`;
   const inkHtml=`  ${inks.length?"":`<div class="note">Set up the HP Latex 365 cartridges (HP 831 inks, optimizer and maintenance cartridge) in one tap.<div class="acts"><button class="p" data-act="inksetup">Set up Latex 365 inks</button></div></div>`}
-  ${inkL.map(i=>`<div class="gv">${inkRow(i)}${stepper(i)}${(isLow(i)&&/^https:\/\//i.test(i.link||""))?`<div class="vact" style="padding:6px 12px"><span class="small" style="color:var(--bad);font-weight:600">Running low</span><a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order from Grimco ↗</a></div>`:""}</div>`).join("")}
+  ${inkL.map(i=>`<div class="gv">${inkRow(i)}${stepper(i)}${/^https:\/\//i.test(i.link||"")?`<div class="vact" style="padding:6px 12px">${isLow(i)?`<span class="small" style="color:var(--bad);font-weight:600">Running low</span>`:"<span></span>"}<a class="btn${isLow(i)?" p":""}" href="${esc(i.link)}" target="_blank" rel="noopener">Order on Grimco ↗</a></div>`:""}</div>`).join("")}
   ${inks.length?`<div class="acts"><button data-act="newink">+ Add another ink or part</button></div>`:""}`;
   const psHtml=`<div class="acts"><button class="p" data-act="newpsheet">+ New print sheet</button></div>
   ${psL.map(i=>`<div class="gv">${psRow(i)}${stepper(i)}${(isLow(i)&&/^https:\/\//i.test(i.link||""))?`<div class="vact" style="padding:6px 12px"><span class="small" style="color:var(--bad);font-weight:600">Running low</span><a class="btn p" href="${esc(i.link)}" target="_blank" rel="noopener">Order more ↗</a></div>`:""}</div>`).join("")||`<div class="empty">${ps.length?"No print sheets match that.":"No print sheets yet. Add coroplast, sintra and the like."}</div>`}`;
@@ -405,7 +405,7 @@ function inkForm(it){ it=it||{kind:"ink",printer:"HP Latex 365",min:1,color:"#99
   <div class="grid2">${fld("ip3","Part number",it.part,"",'placeholder="CZ683A"')}${fld("is3","Size",it.size,"",'placeholder="775 ml"')}</div>
   <div class="grid2">${fld("iq3","On hand",it.qty??0,"number",'inputmode="numeric" min="0"')}${fld("im3","Alert me at",it.min??1,"number",'inputmode="numeric" min="0"')}</div>
   <div class="grid2">${fld("ipr3","Printer",it.printer,"","")}<div><label for="ic3">Colour</label><input id="ic3" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(it.color||"")?it.color:"#999999")}" style="min-height:44px;padding:2px"></div></div>
-  ${fld("il3","Grimco link to reorder",it.link,"",'inputmode="url" autocapitalize="off" placeholder="https://www.grimco.com/…"')}
+  ${fld("il3","Grimco link to reorder",it.link,"",'inputmode="url" autocapitalize="off" placeholder="https://www.grimco.com/…"')}${/^https:\/\//i.test(it.link||"")?`<a class="btn p" style="display:block;text-align:center;margin:-4px 0 12px" href="${esc(it.link)}" target="_blank" rel="noopener">Open on Grimco ↗</a>`:""}
   <div class="acts"><button class="p" type="submit">Save</button>${isNew?"":`<button type="button" class="g" data-vdel="${esc(it.id)}">Delete</button>`}</div></form>`);
   $("#ikf").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("in3")) return toast("Enter the name");
     let link=v("il3"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
