@@ -675,7 +675,7 @@ function vSetup(){
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
   <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;margin:4px 0 8px">Choose a CSV file…<input type="file" id="impf" accept=".csv,text/csv,text/plain" hidden></label>
   <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-C-2-L,lighting uplight wash"></textarea>
-  <div class="acts"><button class="p" data-act="import">Import rows</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
+  <div class="acts"><button class="p" data-act="import">${importing?esc(importProg):"Import rows"}</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
   <h3>Full backup</h3><p class="small muted">The CSV above is for spreadsheets. This backup keeps everything: vinyl rolls, rental check-outs, repairs, Ropak contents, festivals and packing lists. Download one every month or so.</p>
   <div class="acts"><button class="p" data-act="backup">Download full backup</button><label class="btn" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer">Restore from a backup…<input type="file" id="rstf" accept=".json,application/json" hidden></label></div>
   ${[...items.values()].some(i=>i.sample)?`<h3>Sample data</h3><p class="small muted">The app started with a few example items so you can try it.</p><div class="acts"><button data-act="clearsamples">Remove sample items</button></div>`:""}`;
@@ -850,17 +850,18 @@ function parseCSV(t){ const rows=[]; let r=[],f="",qt=false; const d=t.includes(
   if(f||r.length){r.push(f);rows.push(r);} return rows.filter(r=>r.some(x=>x.trim())); }
 function toCSV(){ const e=v=>{v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
   return [COLS.join(","),...[...items.values()].map(i=>COLS.map(c=>e(i[c])).join(","))].join("\n"); }
-async function importRows(){
+let importing=false, importProg="";
+async function importRows(){ if(importing) return toast("An import is already running");
   const rows=parseCSV($("#imp").value); if(rows.length<2) return toast("Paste a header row and at least one item");
-  const h=rows[0].map(x=>COLS.find(c=>c.toLowerCase()===x.trim().toLowerCase())||""); let n=0, skip=0, total=rows.length-1, btn=$("[data-act=import]");
+  const h=rows[0].map(x=>COLS.find(c=>c.toLowerCase()===x.trim().toLowerCase())||""); importing=true; let n=0, skip=0, total=rows.length-1, btn=$("[data-act=import]");
   for(const r of rows.slice(1)){ const o={}; h.forEach((k,i)=>{ if(k&&r[i]!=null&&r[i].trim()!=="") o[k]=r[i].trim(); });
     if(o.tag&&[...items.values()].some(x=>up(x.tag)===up(o.tag))){ skip++; continue; }
-    if(btn) btn.textContent=`Importing ${n+skip+1} of ${total}…`;
+    importProg=`Importing ${n+skip+1} of ${total}…`; const b3=$("[data-act=import]"); if(b3) b3.textContent=importProg; if((n+skip)%25===24&&!b3) toast(`Importing… ${n+skip+1} of ${total}`);
     if(!o.name) continue; o.kind=KINDS[o.kind]?o.kind:"material"; o.loc=up(o.loc); o.tag=up(o.tag);
     ["qty","min","perCase"].forEach(k=>{ if(o[k]!=null) o[k]=num(o[k]); }); if(o.link&&!/^https?:\/\//i.test(o.link)) o.link="https://"+o.link; if(o.kind==="rental"){ o.status=o.status||"In"; o.home=up(o.home)||o.loc; }
     const id=(o.kind==="rental"&&o.tag)?o.tag:rid(); if(await saveItem({id,...o},"add",{to:o.loc})) n++;
     await new Promise(r=>setTimeout(r,150)); }
-  toast(`Imported ${n} items${skip?`, skipped ${skip} already in the app`:""}`); $("#imp").value=""; if(btn) btn.textContent="Import rows";
+  importing=false; toast(`Imported ${n} items${skip?`, skipped ${skip} already in the app`:""}`); if($("#imp")) $("#imp").value=""; const b2=$("[data-act=import]"); if(b2) b2.textContent="Import rows";
 }
 
 /* ---------- sheets (panels) ---------- */
