@@ -32,12 +32,15 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
 label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weight:500}
 .top{position:sticky;top:0;z-index:5;background:var(--sky);color:var(--skyink);box-shadow:0 1px 0 #0d2a4022}
-.bar{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 16px 0}
-.bar h1{flex:1}.tabs{max-width:760px;margin:auto;display:flex;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.bar{max-width:760px;margin:auto;position:relative;padding:14px 16px 0;text-align:center}
+.bar h1{font-size:clamp(26px,6vw,34px)}.bar .hb{position:absolute;right:16px;top:12px}
+.cmds{max-width:760px;margin:auto;display:flex;gap:10px;justify-content:center;padding:12px 16px 4px}.cmds:empty{display:none}
+.cmds button{flex:1 1 0;max-width:280px;min-height:50px;border-radius:99px;border:2px solid var(--skyink);background:#ffffffcc;color:var(--skyink);font-size:17px}.cmds button.on{background:var(--skyink);color:#fff}
+.tabs{max-width:760px;margin:auto;display:flex;justify-content:safe center;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs a{flex:none;color:var(--skyink);text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
 .tabs a.on{opacity:1;border-color:var(--skyink)}
 main{max-width:760px;margin:auto;padding:16px 16px 80px}
-.search{display:flex;gap:8px;position:sticky;top:96px;z-index:4;background:var(--bg);padding:6px 0 10px}
+.search{display:flex;gap:8px;background:var(--bg);padding:6px 0 10px}
 .search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
 .search button{min-height:54px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.chips button{min-height:36px;padding:0 12px;font-size:14px;border-radius:99px}
@@ -84,12 +87,13 @@ button.small{min-height:32px;padding:0 6px;font-size:14px}
 .scanbox .sb{display:flex;gap:8px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:#000}.scanbox .sb button{flex:1}
 .scanbox p{position:absolute;top:calc(16px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-weight:600;margin:0}
 .login{max-width:380px;margin:40px auto}
-@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.search{top:92px}h2{font-size:28px}}
+@media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.bar h1{padding:0 70px}h2{font-size:28px}}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="bar"><h1>AvecMode Inventory</h1><button id="who" class="hb" hidden></button></div>
+  <div class="cmds" id="cmds"></div>
   <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="main"><p class="muted">Loading inventory…</p></main>
@@ -105,7 +109,7 @@ button.small{min-height:32px;padding:0 6px;font-size:14px}
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/,"");
 const ZONES = {WLD:["Weld world","#d62828"],WOD:["Wood world","#8a5a2b"],CNC:["CNC world","#6a4c93"],MAT:["Raw materials","#6b7280"],BLD:["Build floor","#1d6fd8"],SML:["Small parts","#0f8b8d"],RNT:["Rentals","#f26419"],ARC:["Long-term storage","#475569"],RCV:["Receiving","#2a9d55"],OUT:["Load-out","#c99700"],GVY:["Giveaways","#d63384"]};
 const KINDS = {rental:"Rental",material:"Material",part:"Small parts",build:"Build",giveaway:"Giveaway"};
-const TABS = [["find","Find"],["pack","Packing"],["map","Map"],["rentals","Rentals"],["giveaways","Giveaways"],["log","Activity"],["guide","Guide"],["setup","Setup"]];
+const TABS = [["map","Map"],["materials","Materials"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
 const ADDR = /^[A-Z]{3}(-[A-Z0-9]{1,3}){0,4}$/, TAG = /^[A-Z]{1,3}-\d{3,6}$/;
 let db=null, sb=null, me="", names={}, items=new Map(), logs=[], loaded=false;
@@ -211,23 +215,31 @@ async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(
 /* ---------- views ---------- */
 function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){
+  $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button>`;
   $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}</a>`).join("");
   const m=$("#main");
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
-  m.innerHTML = ({find:vFind,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
+  m.innerHTML = ({find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
   if(view==="setup") previewLabels();
 }
 function vFind(){
   const list=search(q);
   return `<div class="search"><input id="q" type="search" placeholder="Search, or scan with a USB scanner" autocomplete="off" aria-label="Search items"><button class="p" data-act="scan">Scan</button></div>
-  <div class="chips"><button class="${!kindF?"on":""}" data-kind="">All</button>${Object.entries(KINDS).map(([k,n])=>`<button class="${kindF===k?"on":""}" data-kind="${k}">${n}</button>`).join("")}<button class="g" data-act="new">+ Add item</button></div>
+  <div class="chips"><button class="${!kindF?"on":""}" data-kind="">All</button>${Object.entries(KINDS).map(([k,n])=>`<button class="${kindF===k?"on":""}" data-kind="${k}">${n}</button>`).join("")}</div>
   <div id="res">${resList(list)}</div>`;
 }
 function resList(list){
   if(!items.size) return `<div class="empty"><b>No items yet.</b><br>Add your first item, or paste a list in Setup.</div>`;
   const T=up(q), spot=ADDR.test(T)&&T.length>=3 ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
   return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(rowHtml).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
+}
+function vMat(){
+  const m=[...items.values()].filter(i=>i.kind==="material"||i.kind==="part"), low=m.filter(isLow), z={};
+  m.forEach(i=>{ const k=up(i.loc).split("-")[0]||"No spot"; (z[k] ||= []).push(i); });
+  return `<h2>Materials</h2><p class="muted">Raw materials and small parts, grouped by zone.</p>
+  ${low.length?`<div class="note"><b>${low.length} running low:</b> ${low.map(i=>esc(i.name)).join(", ")}</div>`:""}
+  ${Object.keys(z).sort().map(k=>`<h3>${esc(ZONES[k]?k+" · "+ZONES[k][0]:k)}</h3>${z[k].sort((a,b)=>a.name.localeCompare(b.name)).map(rowHtml).join("")}`).join("") || `<div class="empty">No materials yet. Tap Add item and pick Material or Small parts.</div>`}`;
 }
 function vRentals(){
   const r=[...items.values()].filter(i=>i.kind==="rental"), out=r.filter(i=>i.status==="Out"), rep=r.filter(i=>i.status==="Repair");
@@ -492,7 +504,7 @@ function confirmOver(it,n){ toast(`Only ${num(it.qty)} on hand. Fix the count fi
 document.addEventListener("click", async e=>{
   const t=e.target.closest("[data-pack],[data-tick],[data-repick],[data-pickit],[data-tab],[data-open],[data-spot],[data-kind],[data-act],[data-close],[data-newat],[data-scanto],[data-status],[data-cancel]"); if(!t) return;
   if(t.dataset.close && e.target!==t && !e.target.closest("button[data-close]")) return;
-  if(t.dataset.tab){ e.preventDefault(); if(t.dataset.tab==="pack") curPack=null; return setView(t.dataset.tab); }
+  if(t.dataset.tab){ e.preventDefault(); if(t.dataset.tab==="pack") curPack=null; setView(t.dataset.tab); if(t.dataset.tab==="find") $("#q")?.focus(); return; }
   if(t.dataset.pack){ curPack=t.dataset.pack; render(); return window.scrollTo(0,0); }
   if(t.dataset.tick!=null){ const p=packs.get(curPack), l=p.lines[+t.dataset.tick]; l.done=t.checked; return savePack({...p}); }
   if(t.dataset.repick!=null) return repick(+t.dataset.repick);
@@ -549,7 +561,7 @@ window.addEventListener("hashchange", route);
 /* ---------- boot ---------- */
 render();
 function showLogin(msg){
-  $("#tabs").innerHTML=""; $("#who").hidden=true;
+  $("#tabs").innerHTML=""; $("#cmds").innerHTML=""; $("#who").hidden=true;
   $("#main").innerHTML=`<form class="login" id="lg"><h2>Sign in</h2><p class="muted">Use the email and password the inventory owner set up for you.</p>
   ${fld("le","Email","","email",'autocomplete="username" required')}${fld("lpw","Password","","password",'autocomplete="current-password" required')}
   <p class="small" style="color:var(--bad)" id="lerr">${esc(msg||"")}</p><div class="acts"><button class="p" type="submit">Sign in</button></div></form>`;
