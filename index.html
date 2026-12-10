@@ -391,10 +391,13 @@ function vVinyl(){
   ${sec("sheet","Print sheets","coroplast, sintra",ps.filter(isLow).length,psL.length,psHtml)}
   ${sec("supply","Essentials","blades, tape, rags, gloves",sup.filter(i=>i.need).length,supL.length,supHtml)}`;
 }
+const GRIM_INK="https://www.grimco.com/catalog/products/hp831alatexinks", GRIM_MAINT="https://www.grimco.com/catalog/products/hp831maintenancecartridge", GRIM_OPT="https://www.grimco.com/catalog/category/latexinks";
+function grimLink(part){ return part==="CZ681A"?GRIM_MAINT:part==="CZ706A"?GRIM_OPT:/^CZ68[2-7]A$/.test(part||"")?GRIM_INK:""; }
+async function fillInkLinks(){ for(const it of [...items.values()]) if(it.kind==="ink"&&!it.link&&!it.linkSet&&grimLink(it.part)){ await saveItem({...it,link:grimLink(it.part),linkSet:1}); } }
 const LATEX365=[["Black","#111","CZ682A"],["Cyan","#00a3e0","CZ683A"],["Magenta","#d6007e","CZ684A"],["Yellow","#ffd400","CZ685A"],["Light Cyan","#7fd3f5","CZ686A"],["Light Magenta","#f59ad0","CZ687A"],["Optimizer","#e8e8e8","CZ706A"],["Maintenance cartridge","#888","CZ681A"]];
 function inkRow(it){ return `<div class="row" tabindex="0" data-inkopen="${esc(it.id)}"><div style="display:flex;gap:10px;align-items:center"><span class="inkdot" style="background:${esc(it.color||"#999")}"></span><div><div class="nm">${esc(it.name)}</div><div class="sub">${[it.part,it.size].filter(Boolean).map(esc).join(" · ")}</div></div></div><div style="text-align:right">${badge(it)}</div></div>`; }
 async function inkSetup(){ let n=0; for(const [i,[c,col,part]] of LATEX365.entries()){ const isM=c.startsWith("Maint");
-  const it={id:rid(),kind:"ink",name:isM?"HP 831 "+c:"HP 831 "+c+" ink",color:col,part,size:isM?"":"775 ml",printer:"HP Latex 365",qty:0,min:1,unit:"on hand",order:i,link:""};
+  const it={id:rid(),kind:"ink",name:isM?"HP 831 "+c:"HP 831 "+c+" ink",color:col,part,size:isM?"":"775 ml",printer:"HP Latex 365",qty:0,min:1,unit:"on hand",order:i,link:grimLink(part),linkSet:1};
   if(await saveItem(it,"add",{to:"Inks"})) n++; await new Promise(r=>setTimeout(r,120)); } toast(`Added ${n} cartridges. Set how many you have of each.`); }
 function inkForm(it){ it=it||{kind:"ink",printer:"HP Latex 365",min:1,color:"#999"}; const isNew=!it.id;
   openSheet(`<div class="shead"><h2>${isNew?"Add ink or part":"Edit "+esc(it.name)}</h2>${X}</div><form id="ikf">
@@ -1197,7 +1200,7 @@ function start(u){
   db=makeStore(sb); render();
   const timer=setTimeout(()=>{ if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Still connecting…</b><br>Check your internet connection, then reload the page.</div>`; },10000);
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
-    if(!sheet) render(); if(first) route(); },
+    if(!sheet) render(); if(first){ route(); setTimeout(fillInkLinks,1500); } },
     err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
   db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>p.type!=="festival").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((view==="pack"||view==="giveaways")&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
