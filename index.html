@@ -995,13 +995,13 @@ function tkSizeSheet(p,pc){ openSheet(`<div class="shead"><div><p class="muted s
   <p class="small muted">In feet, as it sits on the truck (the whole group, if it's several things). Height is optional and is used to check stacks and roof height.</p>
   <form id="tksz"><div class="grid2">${fld("tsl","Length (ft)",pc.l||"","number",'inputmode="decimal" step="0.25" min="0.5" required')}${fld("tsw","Width (ft)",pc.w||"","number",'inputmode="decimal" step="0.25" min="0.5" required')}${fld("tsh","Height (ft)",pc.h||"","number",'inputmode="decimal" step="0.25"')}</div>
   ${pc.item&&items.get(pc.item)?`<label class="chk"><input type="checkbox" id="tsv" checked> Also save this size on the item for next time</label>`:""}
-  <div class="acts"><button class="p" type="submit">Save size</button></div></form>`); $("#tksz").dataset.pc=pc.id; }
+  <div class="acts"><button class="p" type="submit">Save size</button></div></form>`); $("#tksz").dataset.tkpc=pc.id; }
 document.addEventListener("change",e=>{ if(e.target.id==="tkt"){ const d=TRUCKS[e.target.value]; $("#tkL").value=d.L; $("#tkW").value=d.W; $("#tkH").value=d.H; }
   const p=curTruck&&trucks.get(curTruck); if(!p) return;
   if(e.target.id==="tktype"){ p.truck=e.target.value; delete p.L; delete p.W; delete p.H; tkSave(p); }
   if(/^tc[LWH]$/.test(e.target.id)){ p[e.target.id[2]]=+e.target.value||p[e.target.id[2]]; tkSave(p); } });
 document.addEventListener("input",e=>{ if(e.target.id==="tkq"){ tkQ=e.target.value; const pos=e.target.selectionStart; render(); const i=$("#tkq"); if(i){ i.focus(); try{i.setSelectionRange(pos,pos);}catch(_){} } } });
-document.addEventListener("submit",async e=>{ if(e.target.id!=="tksz") return; e.preventDefault(); const p=trucks.get(curTruck), pc=p&&p.pieces.find(x=>x.id===e.target.dataset.pc); if(!pc) return;
+document.addEventListener("submit",async e=>{ if(e.target.id!=="tksz") return; e.preventDefault(); const p=trucks.get(curTruck), pc=p&&p.pieces.find(x=>x.id===e.target.dataset.tkpc); if(!pc) return;
   const l=+$("#tsl").value, w=+$("#tsw").value, h=+$("#tsh").value||null; if(!(l>0&&w>0)) return toast("Enter a length and width");
   Object.assign(pc,{l:Math.max(l,w),w:Math.min(l,w),h}); if($("#tsv")?.checked){ const it=items.get(pc.item); if(it) await saveItem({...it,dimL:Math.round(pc.l*12),dimW:Math.round(pc.w*12),dimH:h?Math.round(h*12):it.dimH||null},null,{}); }
   if(!pc.name) pc.name="Extra"; closeSheet(); tkSave(p); });
@@ -1028,7 +1028,7 @@ document.addEventListener("click",async e=>{
 });
 // pointer: tap deck to place, drag pieces, drag chips (mouse)
 document.addEventListener("pointerdown",e=>{ if(view!=="trucks"||!curTruck) return; const p=trucks.get(curTruck); if(!p) return;
-  const g=e.target.closest("[data-pc]"), ch=e.target.closest("[data-tkpick]");
+  const g=e.target.closest("#tksvg [data-pc]"), ch=e.target.closest("[data-tkpick]");
   if(g){ e.preventDefault(); tkDrag={kind:"pc",id:g.dataset.pc,x0:e.clientX,y0:e.clientY,sy0:window.scrollY,moved:false,g}; return; }
   if(ch&&e.pointerType==="mouse"){ tkDrag={kind:"chip",id:ch.dataset.tkpick,x0:e.clientX,y0:e.clientY,moved:false}; return; }
   if(e.target.closest("#tksvg")&&tkPick){ const pt=tkPt(e), pc=p.pieces.find(x=>x.id===tkPick); if(pt&&pc&&tkPlace(p,pc,pt)){ tkPick=null; tkSel=null; tkSave(p); } } });
