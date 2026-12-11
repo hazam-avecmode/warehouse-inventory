@@ -83,6 +83,8 @@ details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--mut);trans
 .snck{flex:none;width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;border:2px solid var(--ink);background:var(--card);font-size:22px;font-weight:800;color:#fff}.snr.got .snck{background:var(--ok);border-color:var(--ok)}
 .snr.got{opacity:.6}.snr.got .nm{text-decoration:line-through}.snq{font-weight:700;color:var(--mut)}.snimg{flex:none;width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:var(--bg)}.sndel{flex:none;min-height:36px}
 .tagro{display:flex;flex-direction:column;justify-content:center;min-height:48px;padding:4px 12px;border:1px dashed var(--line);border-radius:10px;background:var(--bg)}.tagro b{font:700 20px "Barlow Condensed",sans-serif;letter-spacing:.04em}
+.ulog{border-left:5px solid var(--uc);padding-left:10px}.upill{display:inline-block;background:var(--uc);color:#fff;font-weight:700;font-size:12px;padding:1px 8px;border-radius:99px;margin-right:4px}
+.ulegend button i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--uc);margin-right:6px}.ulegend button.on[data-logwho]:not([data-logwho=""]){background:var(--uc);border-color:var(--uc);color:#fff}.ulegend button.on i{background:#fff}
 .mpv{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:center;justify-content:center;padding:10px}
 .mpb{background:var(--bg);width:min(560px,100%);max-height:94dvh;overflow:auto;border-radius:18px;padding:16px}
 .mpb .map{max-width:none;margin:auto}.mpb .map .hit{cursor:pointer}
@@ -638,6 +640,7 @@ function vClients(){
   return `<h2>Clients</h2><p class="muted">Everything stored for each client: pallets by size, Ropaks and giveaways. Set the client on a build or Ropak when you add or edit it. Tap Copy summary to paste a count into an email or Slack.</p>
   ${names.length?names.map(card).join(""):`<div class="empty">No builds or Ropaks yet.</div>`}`;
 }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-logwho]"); if(b){ logWho=b.dataset.logwho; render(); } });
 /* ---------- snacks: shopping list for the runner ---------- */
 const snD={n:"",q:"",l:"",t:""};
 const snLink=u=>{ u=(u||"").trim(); return !u?"":/^https?:\/\//i.test(u)?u:"https://"+u; };
@@ -788,8 +791,18 @@ async function commitQty(id){ const d=pendQ[id]||0; delete pendQ[id]; if(!d) ret
   if(await saveItem(it,d<0?(it.kind==="giveaway"?"pull":"used"):"receive",{qty:Math.abs(d)})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
 async function setQty(id,v){ const it={...items.get(id)}; if(v===""||num(v)===num(it.qty)) return; clearTimeout(pendT[id]); delete pendQ[id]; it.qty=Math.max(0,num(v));
   if(await saveItem(it,"count",{qty:it.qty})){ toast(`${it.name}: ${it.qty} ${gUnit(it)}`); if(sheet) openItem(id); } }
+const UCOL=["#1f78bd","#e8590c","#2b8a3e","#862e9c","#d6336c","#b08800","#0c8599","#6b3e1f","#212529"];
+const uhash=n=>{ let h=0; for(const c of String(n||"Someone").trim().toLowerCase()) h=(h*31+c.charCodeAt(0))>>>0; return h%UCOL.length; };
+let ucMap={};
+function ucAssign(people){ ucMap={}; [...people].sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase())).forEach((n,i)=>ucMap[n]=UCOL[i%UCOL.length]); }
+function ucol(n){ return ucMap[n]||UCOL[uhash(n)]; }
+let logWho="";
 function vLog(){
-  return `<h2>Activity</h2><p class="muted">The latest 150 changes, newest first.</p>` + (logs.length ? logs.map(l=>`<div class="log"><time>${esc(ago(l.t))} · ${esc(who(l.by))}</time>${logText(l)}</div>`).join("") : `<div class="empty">Nothing logged yet.</div>`);
+  const people=[...new Set(logs.map(l=>who(l.by)))].sort((a,b)=>a.localeCompare(b)); ucAssign(people); const L=logWho?logs.filter(l=>who(l.by)===logWho):logs;
+  const pill=n=>`<span class="upill" style="--uc:${ucol(n)}">${esc(n)}</span>`;
+  return `<h2>Activity</h2><p class="muted">The latest 150 changes, newest first. Each person has their own color. Tap a name to see only their changes.</p>
+  ${people.length>1?`<div class="chips ulegend"><button class="${logWho?"":"on"}" data-logwho="">Everyone</button>${people.map(n=>`<button class="${logWho===n?"on":""}" data-logwho="${esc(n)}" style="--uc:${ucol(n)}"><i></i>${esc(n)}</button>`).join("")}</div>`:""}`
+  + (L.length ? L.map(l=>`<div class="log ulog" style="--uc:${ucol(who(l.by))}"><time>${pill(who(l.by))} ${esc(ago(l.t))}</time>${logText(l)}</div>`).join("") : `<div class="empty">Nothing logged yet.</div>`);
 }
 function logText(l){
   const n=`<b>${esc(l.name)}</b>`;
