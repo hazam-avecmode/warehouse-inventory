@@ -676,7 +676,7 @@ function vSetup(){
   <div><label for="lb">Sections</label><input id="lb" value="A-K"></div>
   <div><label for="ll">Shelves</label><input id="ll" value="1-3"></div><div><label for="lp">Bins</label><input id="lp" value="L M R"></div>
   <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-1&#10;OUT-1&#10;RCV-1"></textarea></div></div>
-  <div><label for="lfmt">Label printer</label><select id="lfmt"><option value="sheet">Regular labels or paper (3 × 2 in, letter sheets)</option><option value="vc500">Brother VC-500W (50 mm tape)</option><option value="sq2">2 × 2 in square labels</option></select></div>
+  <div><label for="lfmt">Label printer</label><select id="lfmt"><option value="sheet">3 × 2 in labels (spot sheets on letter paper)</option><option value="vc500">Brother VC-500W (50 mm tape)</option><option value="sq2">2 × 2 in square labels</option></select></div>
   <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
   <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
   <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;margin:4px 0 8px">Choose a CSV file…<input type="file" id="impf" accept=".csv,text/csv,text/plain" hidden></label>
@@ -982,11 +982,11 @@ async function labelPng(it){
   <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="30" y="70" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
   <text x="300" y="112" font-size="36" font-weight="700" text-anchor="middle">${esc(l1)}</text>${l2?`<text x="300" y="152" font-size="36" font-weight="700" text-anchor="middle">${esc(l2)}</text>`:""}
   <text x="300" y="548" font-size="50" font-weight="700" text-anchor="middle"${tag.length>14?` textLength="540" lengthAdjust="spacingAndGlyphs"`:""}>${esc(tag)}</text><text x="300" y="584" font-size="22" text-anchor="middle">Home: ${esc(it.loc||"not set")}</text></g>
-  ${qr?fit(qr,160,172,280,280):""}</g></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect width="36" height="${H}" fill="${col}"/>
+  ${qr?fit(qr,160,172,280,280):""}</g></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><g transform="translate(8 24) scale(.88)"><rect width="36" height="${H}" fill="${col}"/>
   <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="56" y="44" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
   <text x="56" y="86" font-size="32" font-weight="700">${esc(l1)}</text>${l2?`<text x="56" y="122" font-size="32" font-weight="700">${esc(l2)}</text>`:""}
   <text x="56" y="250" font-size="62" font-weight="700"${tag.length>9?` textLength="290" lengthAdjust="spacingAndGlyphs"`:""}>${esc(tag)}</text><text x="56" y="300" font-size="22">Home spot: ${esc(it.loc||"not set")}</text></g>
-  ${qr?fit(qr,360,90,220,220):""}</svg>`;
+  ${qr?fit(qr,360,90,220,220):""}</g></svg>`;
   const img=new Image(); img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); await img.decode();
   const c=document.createElement("canvas"); c.width=W; c.height=H; c.getContext("2d").drawImage(img,0,0);
   return await new Promise(r=>c.toBlob(r,"image/png"));
@@ -1011,15 +1011,15 @@ function printLabel(it){
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
     const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close(); return; }
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
-${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in 2in;margin:0}"}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
+${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in 2in;margin:0}.pg{width:3in;height:2in;display:flex;align-items:center;padding-left:.03in;overflow:hidden}.l{flex:none;transform:scale(.88);transform-origin:left center}"}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
 .l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1fr 1.3in;grid-template-rows:auto auto 1fr auto;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
 .b{font-size:7pt;letter-spacing:.06em;color:#555;text-transform:uppercase}.n{font-size:11pt;font-weight:bold;line-height:1.1;max-height:2.3em;overflow:hidden}
 .t{font:bold 22pt/1 "Arial Narrow",Arial,sans-serif;grid-column:1;word-break:break-all}.q{grid-column:2;grid-row:1/5;align-self:center}.q svg{width:1.3in;height:1.3in;display:block}
 .s{grid-column:1;font-size:8pt;color:#222}
 .tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body>
 <div class="tip">${lfmt()==="vc500"?"Brother VC-500W: choose the 50 mm tape and print at 100% scale.":"Print at 100% scale on a 3 × 2 inch label, or on plain paper and cut it out."}</div>
-<div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="q">${qr}</div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t">${esc(tag)}</div>
-<div class="s">Home spot: <b>${esc(it.loc||"not set")}</b>${z?" · "+esc(z[0]):""}</div></div>
+<div class="pg"><div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="q">${qr}</div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t">${esc(tag)}</div>
+<div class="s">Home spot: <b>${esc(it.loc||"not set")}</b>${z?" · "+esc(z[0]):""}</div></div></div>
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
   const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close();
 }
