@@ -67,6 +67,8 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .rfb.full{border:2px solid var(--zc);background:color-mix(in srgb,var(--zc) 14%,#fff)}.rfa{font-size:11px;font-weight:800;color:var(--zc)}
 .rfi{font-size:13px;font-weight:700;line-height:1.2;color:var(--ink);overflow-wrap:anywhere}.rfc{font-weight:500;font-size:11px;color:var(--muted)}.rfs{font-size:11.5px;color:var(--muted);line-height:1.2}.rfe{font-size:12px;color:var(--muted);margin:auto}
 .qs{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.qs button{flex:none}
+.rcl{border-top:1px solid var(--line);padding:4px 12px 2px}.rci{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0}.rci+.rci{border-top:1px dashed var(--line)}.rcn{font-weight:600;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.ms{display:flex;align-items:center;gap:4px;flex:none}.ms button{width:40px;min-height:40px;padding:0;font-size:20px;font-weight:700;border-radius:10px}.ms input{width:54px;min-height:40px;text-align:center;font-weight:700;padding:0 4px}
 .mpv{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:center;justify-content:center;padding:10px}
 .mpb{background:var(--bg);width:min(560px,100%);max-height:94dvh;overflow:auto;border-radius:18px;padding:16px}
 .mpb .map{max-width:none;margin:auto}.mpb .map .hit{cursor:pointer}
@@ -327,6 +329,8 @@ function render(){
   if(view==="find"){ const i=$("#q"); i.value=q; }
   if(view==="setup"){ previewLabels(); if($("#lfmt")) $("#lfmt").value=lfmt(); }
 }
+function boxQty(x){ return x.qty!=null&&x.qty!==""&&x.kind!=="rental"?`<div class="ms" data-sid="${esc(x.id)}"><button type="button" data-q="-1" aria-label="Take one out">−</button><input type="number" inputmode="numeric" data-qin="${esc(x.id)}" value="${esc(num(x.qty)+(pendQ[x.id]||0))}" aria-label="How many ${esc(x.name)}"><button type="button" data-q="1" aria-label="Put one in">+</button></div>`:""; }
+function findRow(i){ const b=boxOf(i), m=b?boxQty(i):""; return m?`<div class="gv">${rowHtml(i)}<div class="vact" style="padding:6px 12px"><span class="small muted">Take some out of 📦 ${esc(b.tag)}</span>${m}</div></div>`:rowHtml(i); }
 function vFind(){
   const list=search(q);
   return `<div class="search"><input id="q" type="search" placeholder="Search, or scan with a USB scanner" autocomplete="off" aria-label="Search items"><button class="p" data-act="scan">Scan</button></div>
@@ -357,7 +361,7 @@ function resList(list){
   if(!items.size) return `<div class="empty"><b>No items yet.</b><br>Add your first item, or paste a list in Setup.</div>`;
   const T=up(q), spot=ADDR.test(T)&&T.length>=3 ? `<button class="row" style="width:100%;text-align:left" data-spot="${esc(T)}"><div><div class="nm">Open spot ${esc(T)}</div><div class="sub">See everything stored there</div></div>${label(T)}</button>` : "";
   if(!q&&!kindF) return summaryHtml()+`<h3 class="subh" style="margin-top:18px">Recently changed</h3>`+list.slice(0,5).map(i=>rowHtml(i)).join("");
-  return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(i=>rowHtml(i)).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
+  return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(findRow).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
 }
 const noHome=it=>!["vinyl","psheet","ink","supply","consum","screw","filament","print3d","sup3d"].includes(it.kind)&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
 let limboQ="", limboK="";
@@ -589,7 +593,7 @@ function vRopaks(){
   const L=A.filter(b=>!q||words.every(w=>(hay(b)+" "+contents(b).map(hay).join(" ")).includes(w)));
   const g={}; L.forEach(b=>(g[b.client||"No client"] ||= []).push(b));
   const qn=x=>x.name+(x.qty>1?" ×"+x.qty:"");
-  const brow=b=>{ const c=contents(b), open=rQOpen===b.id; return `<div class="gv"><div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">📦 ${esc(b.tag||"")}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}</div><div class="sub">${[b.loc?"At "+b.loc:"No spot (Limbo)",c.length?c.length+" item"+(c.length>1?"s":"")+" inside":"Empty"].map(esc).join(" · ")}</div>${c.length?`<div class="small muted" style="margin-top:2px">${esc(c.slice(0,5).map(qn).join(", ")+(c.length>5?"…":""))}</div>`:""}</div></div>
+  const brow=b=>{ const c=contents(b), open=rQOpen===b.id; return `<div class="gv"><div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">📦 ${esc(b.tag||"")}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}</div><div class="sub">${[b.loc?"At "+b.loc:"No spot (Limbo)",c.length?c.length+" item"+(c.length>1?"s":"")+" inside":"Empty"].map(esc).join(" · ")}</div></div></div>${c.length?`<div class="rcl">${c.map(x=>`<div class="rci"><span class="rcn" data-open="${esc(x.id)}">${esc(x.name)}${x.kind==="rental"?` <span class="muted small">· rental</span>`:""}</span>${x.qty!=null&&x.qty!==""&&x.kind!=="rental"?`<div class="ms" data-sid="${esc(x.id)}"><button type="button" data-q="-1" aria-label="Take one out">−</button><input type="number" inputmode="numeric" data-qin="${esc(x.id)}" value="${esc(num(x.qty)+(pendQ[x.id]||0))}" aria-label="How many ${esc(x.name)}"><button type="button" data-q="1" aria-label="Put one in">+</button></div>`:`<button type="button" class="small" data-takeout="${esc(x.id)}">Take out</button>`}</div>`).join("")}</div>`:""}
     ${open?`<form class="quick" data-qbox="${esc(b.id)}" data-qlist="1" style="padding:8px 12px 12px"><div class="qrow"><input name="qn" placeholder="What is it?" autocomplete="off" enterkeyhint="next"><input name="qq" type="number" inputmode="numeric" min="1" placeholder="How many" aria-label="How many"><button class="p" type="submit">Add</button></div><div class="qsug"></div><button type="button" class="g small" data-rqopen="">Done</button></form>`:`<div class="vact" style="padding:6px 12px"><span></span><button type="button" class="small" data-rqopen="${esc(b.id)}">+ Quick add</button></div>`}</div>`; };
   return `<h2>Ropaks</h2><p class="muted">Every Ropak, who it belongs to, where it is and what's inside. Search finds a Ropak by anything packed in it.</p>
   <input id="rq" type="search" placeholder="Search Ropaks or what's inside, e.g. extension cord" value="${esc(rQ)}" style="margin:10px 0">
@@ -960,7 +964,7 @@ function openItem(id){
   openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
   <div class="photo" id="ph" data-pid="${esc(id)}">${it.photo?`<div class="ph-img"><span class="muted small">Loading photo…</span></div>`:""}<button type="button" class="${it.kind==="box"&&!it.photo?"p":""}" data-photo="${esc(id)}">📷 ${it.photo?"Retake photo":it.kind==="box"?"Take a top-down photo":"Add a photo"}</button></div>
   ${it.kind==="box"?(()=>{ const c=contents(it); return `<h3>Inside this Ropak <span class="muted small">${c.length} item${c.length===1?"":"s"}</span></h3>
-    ${c.map(i=>`<div class="lim">${rowHtml(i,true)}<button data-takeout="${esc(i.id)}">Take out</button></div>`).join("")||`<div class="empty">Empty. Scan items in, or add new ones.</div>`}
+    ${c.map(i=>`<div class="lim">${rowHtml(i,true)}<div style="display:flex;gap:6px;align-items:center">${boxQty(i)}<button data-takeout="${esc(i.id)}">${boxQty(i)?"Take all out":"Take out"}</button></div></div>`).join("")||`<div class="empty">Empty. Scan items in, or add new ones.</div>`}
     <form class="note quick" data-qbox="${esc(it.id)}"><label for="qn"><b>Quick add</b> <span class="muted small">anything, e.g. picture frames, beads, shop vac</span></label>
     <div class="qrow"><input id="qn" placeholder="What is it?" autocomplete="off" enterkeyhint="done"><input id="qq" type="number" inputmode="numeric" min="1" placeholder="How many" aria-label="How many"><button class="p" type="submit">Add</button></div><div class="qsug"></div></form>
     <div class="acts"><button data-boxscan="${esc(it.id)}">Scan tagged items in</button><button data-boxnew="${esc(it.id)}">+ Full item form</button></div>
@@ -1205,7 +1209,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   const vd=e.target.closest("[data-vdel]"); if(vd){ if(!vd.dataset.sure){ vd.dataset.sure=1; vd.textContent="Tap again to delete"; return; } const it=items.get(vd.dataset.vdel); await delItem(it); closeSheet(); return; }
   const ph=e.target.closest("[data-photo]"); if(ph) return takePhoto(ph.dataset.photo);
   const zm=e.target.closest("[data-zoom]"); if(zm){ const v=document.createElement("div"); v.className="zoomv"; v.innerHTML=`<img src="${zm.src}" alt="">`; v.onclick=()=>v.remove(); document.body.append(v); return; }
-  const to=e.target.closest("[data-takeout]"); if(to){ const c={...items.get(to.dataset.takeout)}, from=c.loc; c.loc=""; to.disabled=true; const bx=boxByTag(from); if(await saveItem(c,"move",{from,to:"Limbo"})){ toast(`Took ${c.name} out. It's in Limbo now.`); if(bx) openItem(bx.id); } return; }
+  const to=e.target.closest("[data-takeout]"); if(to){ const c={...items.get(to.dataset.takeout)}, from=c.loc; c.loc=""; to.disabled=true; const bx=boxByTag(from); if(await saveItem(c,"move",{from,to:"Limbo"})){ toast(`Took ${c.name} out. It's in Limbo now.`); if(bx&&sheet) openItem(bx.id); } return; }
   const bs=e.target.closest("[data-boxscan]"); if(bs){ const bx=items.get(bs.dataset.boxscan); let n=0;
     const loop=()=>scan(async txt=>{ const r=resolve(txt); if(!r||!r.item){ toast("That code isn't a known item"); return setTimeout(loop,900); }
       if(r.item.id===bx.id){ toast("That's this Ropak's own label"); return setTimeout(loop,900); } if(r.item.kind==="box"){ toast("Can't put a Ropak inside a Ropak"); return setTimeout(loop,900); }
@@ -1296,7 +1300,7 @@ document.addEventListener("keydown", e=>{
 document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.qin) return setQty(e.target.dataset.qin,e.target.value); if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
 document.addEventListener("submit", async e=>{ const f=e.target.closest("[data-qbox]"); if(!f) return; e.preventDefault();
   const bx=items.get(f.dataset.qbox), name=f.querySelector("[name=qn],#qn").value.trim(), q=f.querySelector("[name=qq],#qq").value.trim(), inList=f.hasAttribute("data-qlist"); if(!name) return toast("Type what it is");
-  const it={id:rid(),kind:"misc",name,loc:bx.tag,keywords:"",notes:""}; if(q) it.qty=Math.max(1,Math.floor(num(q))), it.unit="";
+  const it={id:rid(),kind:"misc",name,loc:bx.tag,keywords:"",notes:""}; it.qty=q?Math.max(1,Math.floor(num(q))):1; it.unit="";
   f.querySelector("button").disabled=true; if(await saveItem(it,"add",{to:bx.tag})){ toast(`Added ${q?Math.max(1,Math.floor(num(q)))+" × ":""}${name} to ${bx.tag}`); if(inList){ rQOpen=bx.id; render(); setTimeout(()=>document.querySelector(`[data-qlist][data-qbox="${bx.id}"] [name=qn]`)?.focus(),50); } else { openItem(bx.id); setTimeout(()=>$("#qn")?.focus(),50); } } else f.querySelector("button").disabled=false; }, true);
 document.addEventListener("change", async e=>{ if(e.target.id==="r2"){ $("#r2n").textContent=e.target.files[0]?"✓ photo added":""; return; } if(e.target.id==="rstf"&&e.target.files[0]){ let d; try{ d=JSON.parse(await e.target.files[0].text()); }catch(_){ return toast("That file isn't a backup"); }
     if(!d||d.app!=="avecmode-inventory"||!Array.isArray(d.items)) return toast("That file isn't an AvecMode backup");
