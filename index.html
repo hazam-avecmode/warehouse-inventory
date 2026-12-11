@@ -72,6 +72,10 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .rcl{padding:4px 12px 2px}.rci{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0}.rci+.rci{border-top:1px dashed var(--line)}.rcn{font-weight:600;cursor:pointer;min-width:0;overflow-wrap:anywhere}
 .mv{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}.mvc{font-size:13px;color:var(--muted);margin-right:2px}.mvc b{color:var(--ink);font-size:16px}.mv .mvn{width:62px;min-height:40px;text-align:center;font-weight:700;padding:0 4px}.mv button{min-height:40px;padding:0 12px;font-size:14px}
 .rci{flex-wrap:wrap}.ms{display:flex;align-items:center;gap:4px;flex:none}.ms button{width:40px;min-height:40px;padding:0;font-size:20px;font-weight:700;border-radius:10px}.ms input{width:54px;min-height:40px;text-align:center;font-weight:700;padding:0 4px}
+details.fsm{padding:0;margin:6px 0}details.fsm>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;min-height:52px}details.fsm>summary::-webkit-details-marker{display:none}
+details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--muted);transition:transform .15s}details.fsm[open]>summary::after{transform:rotate(90deg)}
+.fsn{display:flex;flex-direction:column;min-width:0}.fdot{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}.fdot.bad{background:var(--bad)}details.fsm.done .fdot{background:var(--muted)}
+.fbody{padding:0 14px 12px;border-top:1px solid var(--line)}.fbody .fh{margin-top:8px}
 .mpv{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:center;justify-content:center;padding:10px}
 .mpb{background:var(--bg);width:min(560px,100%);max-height:94dvh;overflow:auto;border-radius:18px;padding:16px}
 .mpb .map{max-width:none;margin:auto}.mpb .map .hit{cursor:pointer}
@@ -672,6 +676,8 @@ function vRentals(){
   <h3>All rentals</h3>${r.length?r.sort((a,b)=>String(a.tag).localeCompare(b.tag)).map(i=>rowHtml(i)).join(""):`<div class="empty">No rentals yet. Add one with its R- tag.</div>`}`;
 }
 function planned(itemId){ let n=0; for(const f of fests.values()) for(const l of f.lines||[]) if(l.item===itemId&&!l.sent) n+=num(l.qty); return n; }
+const fOpen=new Set();
+document.addEventListener("toggle",e=>{ const d=e.target; if(d.matches&&d.matches("details[data-fid]")){ d.open?fOpen.add(d.dataset.fid):fOpen.delete(d.dataset.fid); } },true);
 function vGive(){
   const g=[...items.values()].filter(i=>i.kind==="giveaway"), low=g.filter(isLow), cl={};
   g.forEach(i=>(cl[i.client||"No client"] ||= []).push(i));
@@ -679,12 +685,13 @@ function vGive(){
   const open=fs.filter(f=>!f.done), past=fs.filter(f=>f.done);
   const short=g.filter(i=>planned(i.id)>num(i.qty));
   const fcard=f=>{ const L=(f.lines||[]).filter(l=>num(l.qty)>0), tot={};
-    return `<div class="fest${f.done?" done":""}"><div class="fh"><div><div class="nm">${esc(f.name)}</div><div class="sub">${f.date?esc(new Date(f.date+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"})):"No date yet"}${f.done?" · sent":""}</div></div>
-    ${f.done?"":`<button class="small" data-fest="${esc(f.id)}" data-fa="edit">Edit amounts</button>`}</div>
+    const units=L.reduce((n,l)=>n+num(l.qty),0), warn=!f.done&&L.some(l=>{ const it=items.get(l.item); return it&&planned(it.id)>num(it.qty); });
+    return `<details class="fest fsm${f.done?" done":""}" data-fid="${esc(f.id)}" ${fOpen.has(f.id)?"open":""}><summary><span class="fdot${warn?" bad":""}"></span><span class="fsn"><b>${esc(f.name)}</b><span class="small muted">${f.date?esc(new Date(f.date+"T12:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})):"No date"} · ${L.length} item${L.length===1?"":"s"}${units?" · "+units+" total":""}${f.done?" · sent":""}</span></span>${warn?`<span class="tag rep">short</span>`:""}</summary>
+    <div class="fbody"><div class="fh"><div class="sub">${f.date?esc(new Date(f.date+"T12:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"})):"No date yet"}</div>${f.done?"":`<button class="small" data-fest="${esc(f.id)}" data-fa="edit">Edit amounts</button>`}</div>
     ${L.length?`<table class="ft"><tbody>${L.map(l=>{ const it=items.get(l.item); if(!it) return ""; const over=!f.done&&planned(it.id)>num(it.qty);
       const rt=num(l.returned); return `<tr><td><b>${esc(it.name)}</b><div class="small muted">${esc(it.client||"")}</div></td><td class="r"><b>${esc(l.qty)}</b> ${esc(gUnit(it))}${l.sent&&rt?`<div class="small" style="color:var(--ok)">${rt} came back · ${num(l.qty)-rt} used</div>`:""}${over?`<div class="small" style="color:var(--bad)">only ${esc(it.qty)} on hand</div>`:""}</td></tr>`; }).join("")}</tbody></table>`:`<p class="small muted">No items yet. Tap Edit amounts.</p>`}
     ${f.done?`<div class="acts"><button data-fest="${esc(f.id)}" data-fa="ret">${(f.lines||[]).some(l=>num(l.returned))?"Edit what came back":"Log what came back"}</button></div>`:""}
-    ${f.done?"":`<div class="acts"><button class="p" data-fest="${esc(f.id)}" data-fa="send">Mark as sent</button><button class="g" data-fest="${esc(f.id)}" data-fa="del">Delete</button></div>`}</div>`; };
+    ${f.done?"":`<div class="acts"><button class="p" data-fest="${esc(f.id)}" data-fa="send">Mark as sent</button><button class="g" data-fest="${esc(f.id)}" data-fa="del">Delete</button></div>`}</div></details>`; };
   return `<h2>Giveaways</h2><p class="muted">Plan how many of each item go out to each festival. Marking a festival as sent takes those amounts out of stock.</p>
   ${short.length?`<div class="note"><b>Not enough stock</b> for what's planned: ${short.map(i=>esc(i.name)+" (need "+planned(i.id)+", have "+num(i.qty)+")").join(", ")}</div>`:""}
   <div class="acts"><button class="p" data-act="newfest">+ New festival</button><button data-act="newgive">+ New giveaway item</button></div>
