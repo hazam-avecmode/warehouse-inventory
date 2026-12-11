@@ -86,7 +86,7 @@ details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--mut);trans
 .ulog{border-left:5px solid var(--uc);padding-left:10px}.upill{display:inline-block;background:var(--uc);color:#fff;font-weight:700;font-size:12px;padding:1px 8px;border-radius:99px;margin-right:4px}
 .ulegend button i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--uc);margin-right:6px}.ulegend button.on[data-logwho]:not([data-logwho=""]){background:var(--uc);border-color:var(--uc);color:#fff}.ulegend button.on i{background:#fff}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid3 label{font-size:13px}
-.tkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.tkbar select{max-width:100%}
+.tkcust{margin:-4px 0 10px}.tkcust summary{cursor:pointer;color:var(--mut);padding:4px 0}.tkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.tkbar select{max-width:100%}
 .tkstats{display:flex;gap:8px;margin-bottom:10px}.tkstats div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mut)}.tkstats b{display:block;font:700 22px "Barlow Condensed",sans-serif;color:var(--ink)}
 .tkwarn{background:#fdecec;border:1px solid var(--bad);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 .tkact{background:#e8f3fb;border:2px solid var(--acc);border-radius:12px;padding:8px 12px;margin-bottom:10px;display:flex;flex-direction:column}.tkact .acts{margin:6px 0 0}
@@ -906,7 +906,7 @@ const TRUCKS={flat53:{n:"53 ft flatbed",L:53,W:8.5,H:8.5},hotshot:{n:"Hot shot 4
 let trucks=new Map(), curTruck=null, tkSel=null, tkPick=null, tkQ="", tkDrag=null;
 const TKC=["#9dc3e6","#ffd966","#a9d18e","#f4b183","#c9b6e4","#f8cbad","#b4e0dc","#e2c79b"];
 const tkCol=s=>{ let h=0; for(const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0; return TKC[h%TKC.length]; };
-function tkDef(p){ const d=TRUCKS[p.truck]||TRUCKS.hotshot; return p.truck==="custom"?{...d,L:+p.L||20,W:+p.W||8,H:+p.H||8}:d; }
+function tkDef(p){ const d=TRUCKS[p.truck]||TRUCKS.hotshot; return {...d,L:+p.L||d.L,W:+p.W||d.W,H:+p.H||d.H}; }
 function itemSize(it){ if(!it) return null; const h=+it.dimH?+it.dimH/12:null;
   if(+it.dimL&&+it.dimW) return {l:Math.max(+it.dimL,+it.dimW)/12,w:Math.min(+it.dimL,+it.dimW)/12,h};
   if(it.kind==="build"){ const p=it.pallet||"4x4"; return p==="4x4"?{l:4,w:4,h}:p==="4x8"?{l:8,w:4,h}:null; }
@@ -938,7 +938,7 @@ function vTrucks(){
   return `<h2>Trucks</h2><p class="muted">Plan how each truck gets loaded. Pick a packing list and a truck, then place each item on the deck. It's drawn to scale, so you can see what fits before anything gets lifted.</p>
   <div class="note"><div class="grid2"><div><label for="tkp">Packing list</label><select id="tkp">${P.length?P.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(""):`<option value="">Make a packing list first</option>`}</select></div>
   <div><label for="tkt">Truck</label><select id="tkt">${Object.entries(TRUCKS).map(([k,v])=>`<option value="${k}" ${k==="hotshot"?"selected":""}>${esc(v.n)}</option>`).join("")}</select></div></div>
-  <div class="grid2" id="tkcu" hidden>${fld("tkL","Length (ft)","20","number",'inputmode="decimal" step="0.5"')}${fld("tkW","Width (ft)","8","number",'inputmode="decimal" step="0.5"')}${fld("tkH","Height limit (ft)","8","number",'inputmode="decimal" step="0.5"')}</div>
+  <div><label>Usable space inside (fills in from the truck, change it if yours is different)</label><div class="grid3">${fld("tkL","Length (ft)",TRUCKS.hotshot.L,"number",'inputmode="decimal" step="0.5"')}${fld("tkW","Width (ft)",TRUCKS.hotshot.W,"number",'inputmode="decimal" step="0.5"')}${fld("tkH","Height (ft)",TRUCKS.hotshot.H,"number",'inputmode="decimal" step="0.5"')}</div></div>
   ${fld("tkn","Name (optional)","","",'placeholder="Truck 1"')}
   <div class="acts"><button class="p" data-tk="new" ${P.length?"":"disabled"}>Start loading</button></div></div>
   ${T.length?`<h3>Truck plans</h3>`+T.map(p=>{ const s=tkStats(p), pk=packs.get(p.pack); return `<div class="row" tabindex="0" data-tkopen="${esc(p.id)}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(tkDef(p).n)}${pk?" · "+esc(pk.name):""}</div></div><span class="tag${s.all&&s.on===s.all?" in":""}">${s.on}/${s.all} on · ${s.pct}%</span></div>`; }).join(""):""}`;
@@ -974,7 +974,7 @@ function vTruckOne(p){
     <div class="tkchips">${tray.map(chip).join("")||`<span class="small muted">${q?"Nothing matches.":"Everything is loaded."}</span>`}</div>${other?`<div class="small muted">${other} on another truck</div>`:""}<button type="button" class="small" data-tk="extra" style="margin-top:6px">+ Something not on the list</button></div>`;
   return `<button class="g" data-tk="back">← All trucks</button><h2>${esc(p.name)}</h2>
   <div class="tkbar"><select id="tktype" aria-label="Truck">${Object.entries(TRUCKS).map(([k,v])=>`<option value="${k}" ${k===p.truck?"selected":""}>${esc(v.n)}</option>`).join("")}</select><span class="small muted">${pk?"Packing list: "+esc(pk.name):"Packing list was deleted"}</span></div>
-  ${p.truck==="custom"?`<div class="grid2 tkcust">${fld("tcL","Length (ft)",d.L,"number",'inputmode="decimal" step="0.5"')}${fld("tcW","Width (ft)",d.W,"number",'inputmode="decimal" step="0.5"')}${fld("tcH","Height limit (ft)",d.H,"number",'inputmode="decimal" step="0.5"')}</div>`:""}
+  <details class="tkcust"${p.truck==="custom"?" open":""}><summary class="small">Space inside: ${fmtFt(d.L)} long × ${fmtFt(d.W)} wide × ${fmtFt(d.H)} high · change</summary><div class="grid3">${fld("tcL","Length (ft)",d.L,"number",'inputmode="decimal" step="0.5"')}${fld("tcW","Width (ft)",d.W,"number",'inputmode="decimal" step="0.5"')}${fld("tcH","Height (ft)",d.H,"number",'inputmode="decimal" step="0.5"')}</div></details>
   <div class="tkstats"><div><b>${s.pct}%</b>deck used</div><div><b>${fmtFt(s.open)}</b>open at back</div><div><b>${s.on}/${s.all}</b>loaded</div></div>
   ${warn.length?`<div class="tkwarn">${warn.map(([n,b,w])=>`<div>⚠️ <b>${n}. ${esc(b.name)}</b> ${esc(w)}</div>`).join("")}</div>`:""}
   ${vert?"":acts}
@@ -996,9 +996,9 @@ function tkSizeSheet(p,pc){ openSheet(`<div class="shead"><div><p class="muted s
   <form id="tksz"><div class="grid2">${fld("tsl","Length (ft)",pc.l||"","number",'inputmode="decimal" step="0.25" min="0.5" required')}${fld("tsw","Width (ft)",pc.w||"","number",'inputmode="decimal" step="0.25" min="0.5" required')}${fld("tsh","Height (ft)",pc.h||"","number",'inputmode="decimal" step="0.25"')}</div>
   ${pc.item&&items.get(pc.item)?`<label class="chk"><input type="checkbox" id="tsv" checked> Also save this size on the item for next time</label>`:""}
   <div class="acts"><button class="p" type="submit">Save size</button></div></form>`); $("#tksz").dataset.pc=pc.id; }
-document.addEventListener("change",e=>{ if(e.target.id==="tkt") $("#tkcu").hidden=e.target.value!=="custom";
+document.addEventListener("change",e=>{ if(e.target.id==="tkt"){ const d=TRUCKS[e.target.value]; $("#tkL").value=d.L; $("#tkW").value=d.W; $("#tkH").value=d.H; }
   const p=curTruck&&trucks.get(curTruck); if(!p) return;
-  if(e.target.id==="tktype"){ p.truck=e.target.value; tkSave(p); }
+  if(e.target.id==="tktype"){ p.truck=e.target.value; delete p.L; delete p.W; delete p.H; tkSave(p); }
   if(/^tc[LWH]$/.test(e.target.id)){ p[e.target.id[2]]=+e.target.value||p[e.target.id[2]]; tkSave(p); } });
 document.addEventListener("input",e=>{ if(e.target.id==="tkq"){ tkQ=e.target.value; const pos=e.target.selectionStart; render(); const i=$("#tkq"); if(i){ i.focus(); try{i.setSelectionRange(pos,pos);}catch(_){} } } });
 document.addEventListener("submit",async e=>{ if(e.target.id!=="tksz") return; e.preventDefault(); const p=trucks.get(curTruck), pc=p&&p.pieces.find(x=>x.id===e.target.dataset.pc); if(!pc) return;
@@ -1012,7 +1012,7 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest("[data-tk]"); if(!b) return; const a=b.dataset.tk, p=curTruck&&trucks.get(curTruck);
   if(a==="new"){ const pk=$("#tkp").value; if(!pk) return toast("Make a packing list first"); const t=$("#tkt").value, n=$("#tkn").value.trim(), cnt=[...trucks.values()].filter(x=>x.pack===pk).length;
     const np={id:rid(),type:"truck",pack:pk,truck:t,name:n||`${packs.get(pk)?.name||"Event"} · Truck ${cnt+1}`,pieces:[],at:Date.now(),by:me};
-    if(t==="custom"){ np.L=+$("#tkL").value||20; np.W=+$("#tkW").value||8; np.H=+$("#tkH").value||8; } tkSync(np); curTruck=np.id; tkSel=tkPick=null; tkQ=""; tkSave(np); window.scrollTo(0,0); return; }
+    { const d=TRUCKS[t]; for(const k of ["L","W","H"]){ const v=+$("#tk"+k).value; if(v>0&&v!==d[k]) np[k]=v; } } tkSync(np); curTruck=np.id; tkSel=tkPick=null; tkQ=""; tkSave(np); window.scrollTo(0,0); return; }
   if(a==="back"){ curTruck=null; tkSel=tkPick=null; render(); return; }
   if(!p) return; const sel=p.pieces.find(x=>x.id===tkSel);
   if(a==="done"){ tkSel=null; render(); return; }
