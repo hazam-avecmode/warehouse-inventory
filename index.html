@@ -1048,7 +1048,10 @@ function printLabel(it){
 <div class="pg"><div class="l"><div class="b">AvecMode</div><div class="n">${esc(it.name)}</div>
 <div class="k">${sp.k}</div><div class="sp" style="font-size:${sp.v.length<=10?17:13}pt">${esc(sp.v)}</div>
 <div class="m"><div class="q">${qr}</div><div class="sn">${esc(tag)}</div></div></div></div>
-<script>setTimeout(()=>print(),400)<\/script></body></html>`;
+<script>document.querySelectorAll(".n,.sp,.t").forEach(e=>{e.style.minWidth="0";e.style.overflow="hidden";});
+document.querySelectorAll(".n,.sp").forEach(e=>{ const tall=e.classList.contains("n"), tw=()=>{ const r=document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; }; let f=parseFloat(getComputedStyle(e).fontSize);
+  while(f>8&&(tall?(e.scrollWidth>e.clientWidth||e.scrollHeight>e.clientHeight+3):tw()>e.getBoundingClientRect().width*.95)){ f-=.5; e.style.fontSize=f+"px"; } });
+setTimeout(()=>print(),400)<\/script></body></html>`;
     const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close(); return; }
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
 ${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in 2in;margin:0}.pg{width:3in;height:2in;display:flex;align-items:center;padding-left:.03in;overflow:hidden}.l{flex:none;transform:scale(.8);transform-origin:left center}"}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
@@ -1061,7 +1064,10 @@ ${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in
 <div class="tip">${lfmt()==="vc500"?"Brother VC-500W: choose the 50 mm tape and print at 100% scale.":"Print at 100% scale on a 3 × 2 inch label, or on plain paper and cut it out."}</div>
 <div class="pg"><div class="l"><div class="b">AvecMode</div><div class="q">${qr}<div class="sn">${esc(tag)}</div></div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t"><div class="k">${sp.k}</div><div class="sp" style="font-size:${sp.v.length<=7?22:sp.v.length<=10?19:15}pt">${esc(sp.v)}</div></div>
 <div class="s">${z?esc(z[0]):""}</div></div></div>
-<script>setTimeout(()=>print(),400)<\/script></body></html>`;
+<script>document.querySelectorAll(".n,.sp,.t").forEach(e=>{e.style.minWidth="0";e.style.overflow="hidden";});
+document.querySelectorAll(".n,.sp").forEach(e=>{ const tall=e.classList.contains("n"), tw=()=>{ const r=document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; }; let f=parseFloat(getComputedStyle(e).fontSize);
+  while(f>8&&(tall?(e.scrollWidth>e.clientWidth||e.scrollHeight>e.clientHeight+3):tw()>e.getBoundingClientRect().width*.95)){ f-=.5; e.style.fontSize=f+"px"; } });
+setTimeout(()=>print(),400)<\/script></body></html>`;
   const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close();
 }
 function qtyPick(lab,max,val){ return `<div class="qp"><label for="a4">${lab} <span class="muted small">(${max} available)</span></label><div class="rstep"><button type="button" data-qp="-1" aria-label="One less">−</button><input id="a4" type="number" inputmode="numeric" min="1" max="${max}" value="${val}"><button type="button" data-qp="1" aria-label="One more">+</button><button type="button" data-qp="all">All ${max}</button></div></div>`; }
