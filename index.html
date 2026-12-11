@@ -88,6 +88,7 @@ details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--mut);trans
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid3 label{font-size:13px}
 .szpv{font-size:13px;color:var(--acc2);margin:2px 0 8px;font-weight:600}.szwarn{background:#fff4d6;border:1px solid #e0b43c;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
 .pladd{display:flex;gap:8px;margin:12px 0}.pladd input{flex:1;min-width:0}.tkadds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tkviews{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}.tkrots{display:flex;gap:6px}.tkrots button{min-width:44px;font-size:18px}.tk3w{overflow-x:auto}.tk3wrap.vert{padding-bottom:180px}.tk3{cursor:pointer}
 .tkcust{margin:-4px 0 10px}.tkcust summary{cursor:pointer;color:var(--mut);padding:4px 0}.tkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.tkbar select{max-width:100%}
 .tkstats{display:flex;gap:8px;margin-bottom:10px}.tkstats div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mut)}.tkstats b{display:block;font:700 22px "Barlow Condensed",sans-serif;color:var(--ink)}
 .tkwarn{background:#fdecec;border:1px solid var(--bad);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:14px}
@@ -981,6 +982,47 @@ function tkSvg(p,vert,F){
   h+=vert?`<text x="${D.x+D.w/2}" y="${D.y+D.h+16}" font-size="11" text-anchor="middle" fill="#5b6670">back</text>`:`<text x="${D.x+D.w/2}" y="${D.y+D.h+22}" font-size="11" text-anchor="middle" fill="#5b6670">${fmtFt(d.L)} × ${fmtFt(d.W)} · back of the truck →</text>`;
   return `<svg id="tksvg" class="tksvg" width="${Wd}" height="${Ht}" viewBox="0 0 ${Wd} ${Ht}" data-vert="${vert?1:""}" data-f="${F}" data-ml="${M.l}" data-mt="${M.t}">${h}</svg>`;
 }
+/* truck: 3D and side views */
+let tkView="top", tkRot=0;
+function tkBoxes(p){ const out=[]; for(const b of tkBases(p)){ let z=0; [b,...tkKids(p,b)].forEach((x,i)=>{ const h=x.h||0; out.push({pc:x,base:b,x:b.x,y:b.y,l:tkA(b),w:tkB(b),z,h,noH:!x.h}); z+=h||0.25; }); } return out; }
+const tkShade=(hex,k)=>{ const n=parseInt(hex.slice(1),16); return `rgb(${(n>>16)*k|0},${(n>>8&255)*k|0},${(n&255)*k|0})`; };
+function tk3dSvg(p,cw){
+  const d=tkDef(p); let L=d.L, W=d.W; const B=tkBoxes(p).map(o=>({...o})); const marks=[{t:"CAB",x:-0.8,y:d.W/2},{t:"REAR DOOR",x:d.L+0.8,y:d.W/2}];
+  for(let k=0;k<tkRot;k++){ for(const o of B){ const nx=W-o.y-o.w, ny=o.x; o.x=nx; o.y=ny; [o.l,o.w]=[o.w,o.l]; } for(const m of marks){ const nx=W-m.y, ny=m.x; m.x=nx; m.y=ny; } [L,W]=[W,L]; }
+  const c=Math.cos(Math.PI/6), s=Math.sin(Math.PI/6), P=(x,y,z)=>[(x-y)*c,(x+y)*s-z];
+  const corners=[[0,0,0],[L,0,0],[0,W,0],[L,W,0],[0,0,d.H],[L,0,d.H],[0,W,d.H],[L,W,d.H]].map(q=>P(...q));
+  const minX=Math.min(...corners.map(q=>q[0]))-2.5, maxX=Math.max(...corners.map(q=>q[0]))+2.5, minY=Math.min(...corners.map(q=>q[1]))-1, maxY=Math.max(...corners.map(q=>q[1]))+1;
+  const S=Math.min(Math.min(cw,1100)/(maxX-minX),(cw<760?380:500)/(maxY-minY),34), Wpx=Math.ceil((maxX-minX)*S), Hpx=(maxY-minY)*S+10, T=(x,y,z)=>{ const [a,b]=P(x,y,z); return [((a-minX)*S).toFixed(1),((b-minY)*S+5).toFixed(1)]; }, pts=a=>a.map(q=>T(...q).join(",")).join(" ");
+  let h=`<polygon points="${pts([[0,0,0],[L,0,0],[L,W,0],[0,W,0]])}" fill="#f1f1f1" stroke="#0d2a40" stroke-width="1.5"/>`;
+  for(let i=1;i<L;i++) h+=`<polyline points="${pts([[i,0,0],[i,W,0]])}" stroke="#e2e2e2" fill="none"/>`; for(let j=1;j<W;j++) h+=`<polyline points="${pts([[0,j,0],[L,j,0]])}" stroke="#e2e2e2" fill="none"/>`;
+  h+=`<polygon points="${pts([[0,0,0],[L,0,0],[L,0,d.H],[0,0,d.H]])}" fill="#e6ebef" fill-opacity=".7" stroke="#9aa6b0"/><polygon points="${pts([[0,0,0],[0,W,0],[0,W,d.H],[0,0,d.H]])}" fill="#dde3e8" fill-opacity=".7" stroke="#9aa6b0"/>`;
+  const behind=(a,b)=>{ if(a.x+a.l<=b.x+1e-6) return -1; if(b.x+b.l<=a.x+1e-6) return 1; if(a.y+a.w<=b.y+1e-6) return -1; if(b.y+b.w<=a.y+1e-6) return 1; return a.z-b.z; };
+  const order=[...B].sort((a,b)=>behind(a,b)||(a.x+a.y)-(b.x+b.y));
+  const ord=tkOrder(p); for(const o of order){ const {x,y,z,l,w}=o, hh=o.noH?0.25:o.h, top=z+hh, bad=tkBad(p,o.base), col=bad?"#f6c9cb":tkCol(o.pc.item||o.pc.name), sel=tkSel===o.base.id, st=bad?"#c0262d":sel?"#1f78bd":"#0d2a40", sw=bad||sel?2.5:1, da=o.noH?' stroke-dasharray="4 3"':"";
+    h+=`<g data-tk3="${esc(o.base.id)}" class="tk3"><polygon points="${pts([[x+l,y,z],[x+l,y+w,z],[x+l,y+w,top],[x+l,y,top]])}" fill="${tkShade(col.startsWith("#")?col:"#cccccc",.8)}" stroke="${st}" stroke-width="${sw}"${da}/><polygon points="${pts([[x,y+w,z],[x+l,y+w,z],[x+l,y+w,top],[x,y+w,top]])}" fill="${tkShade(col,.9)}" stroke="${st}" stroke-width="${sw}"${da}/><polygon points="${pts([[x,y,top],[x+l,y,top],[x+l,y+w,top],[x,y+w,top]])}" fill="${col}" stroke="${st}" stroke-width="${sw}"${da}/>`;
+    const kids=tkKids(p,o.base), isTop=(kids.length?kids[kids.length-1]:o.base)===o.pc; if(isTop||o.noH){ const [tx,ty]=T(x+l/2,y+w/2,top); h+=`<text x="${tx}" y="${(+ty+5).toFixed(1)}" font-size="${Math.max(11,Math.min(15,S*.5))}" font-weight="800" text-anchor="middle" fill="#0d2a40" pointer-events="none">${isTop?ord.indexOf(o.base)+1:""}${kids.length&&isTop?" ×"+(kids.length+1):""}${o.noH?" height?":""}</text>`; }
+    h+=`</g>`; }
+  h+=`<polyline points="${pts([[0,0,d.H],[L,0,d.H],[L,W,d.H],[0,W,d.H],[0,0,d.H]])}" fill="none" stroke="#0d2a40" stroke-dasharray="6 4"/>`;
+  for(const q of [[L,0],[0,W],[L,W]]) h+=`<polyline points="${pts([[q[0],q[1],0],[q[0],q[1],d.H]])}" fill="none" stroke="#0d2a40" stroke-dasharray="6 4"/>`;
+  for(const m of marks){ const [tx,ty]=T(m.x,m.y,0); h+=`<text x="${tx}" y="${ty}" font-size="11" font-weight="700" fill="#5b6670" text-anchor="middle">${m.t}</text>`; }
+  return `<svg id="tk3d" class="tk3d" width="${Wpx}" height="${Hpx.toFixed(0)}" viewBox="0 0 ${Wpx} ${Hpx.toFixed(0)}">${h}</svg>`;
+}
+function tkSideSvg(p,cw){
+  const d=tkDef(p), F=Math.max(12,Math.min(40,(Math.min(cw,1100)-70)/d.L)), Z=Math.max(16,Math.min(40,F)), X0=40, Y0=d.H*Z+30, Wpx=X0+d.L*F+70, Hpx=Y0+26;
+  let h=`<rect x="${X0}" y="${Y0-d.H*Z}" width="${d.L*F}" height="${d.H*Z}" fill="#fff" stroke="#0d2a40" stroke-width="2"/>`;
+  for(let i=0;i<=d.L;i+=d.L>30?10:4) h+=`<text x="${X0+i*F}" y="${Y0+16}" font-size="11" text-anchor="middle" fill="#5b6670">${i}′</text>`;
+  for(let i=2;i<=d.H;i+=2) h+=`<line x1="${X0}" y1="${Y0-i*Z}" x2="${X0+d.L*F}" y2="${Y0-i*Z}" stroke="#eee"/><text x="${X0-5}" y="${Y0-i*Z+4}" font-size="11" text-anchor="end" fill="#5b6670">${i}′</text>`;
+  const ord=tkOrder(p), B=tkBoxes(p).sort((a,b)=>(b.y+b.w)-(a.y+a.w)||a.z-b.z);
+  for(const o of B){ const hh=o.noH?0.25:o.h, bad=(o.z+hh)>d.H+1e-6, col=bad?"#f6c9cb":tkCol(o.pc.item||o.pc.name), sel=tkSel===o.base.id;
+    h+=`<g data-tk3="${esc(o.base.id)}" class="tk3"><rect x="${X0+o.x*F+1}" y="${Y0-(o.z+hh)*Z}" width="${o.l*F-2}" height="${hh*Z}" rx="3" fill="${col}" fill-opacity=".92" stroke="${bad?"#c0262d":sel?"#1f78bd":"#0d2a40"}" stroke-width="${bad||sel?2.5:1}"${o.noH?' stroke-dasharray="4 3"':""}/>`;
+    if(o.pc===o.base&&o.l*F>18) h+=`<text x="${X0+(o.x+o.l/2)*F}" y="${Y0-(o.z+hh/2)*Z+4}" font-size="11" font-weight="700" text-anchor="middle" fill="#0d2a40" pointer-events="none">${ord.indexOf(o.base)+1}${o.noH?" height?":""}</text>`; h+=`</g>`; }
+  h+=`<line x1="${X0}" y1="${Y0-d.H*Z}" x2="${X0+d.L*F}" y2="${Y0-d.H*Z}" stroke="#c0262d" stroke-width="2.5"/><text x="${X0+d.L*F+6}" y="${Y0-d.H*Z+4}" font-size="11" fill="#c0262d">${fmtFt(d.H)} roof</text>`;
+  h+=`<text x="${X0+2}" y="12" font-size="11" font-weight="700" fill="#5b6670">◂ CAB</text><text x="${X0+d.L*F}" y="12" font-size="11" font-weight="700" fill="#5b6670" text-anchor="end">REAR ▸</text>`;
+  return `<svg class="tk3d" width="${Wpx}" height="${Hpx}" viewBox="0 0 ${Wpx} ${Hpx}">${h}</svg>`;
+}
+document.addEventListener("click",e=>{ const v=e.target.closest("[data-tkview]"); if(v){ tkView=v.dataset.tkview; render(); return; }
+  const r=e.target.closest("[data-tkrot]"); if(r){ tkRot=(tkRot+ +r.dataset.tkrot+4)%4; render(); return; }
+  const g=e.target.closest("[data-tk3]"); if(g){ tkSel=tkSel===g.dataset.tk3?null:g.dataset.tk3; render(); } });
 function vTruckOne(p){
   if(tkSync(p)) tkSave(p,true);
   const d=tkDef(p), pk=packs.get(p.pack), cw=Math.max(300,($("#main")?.clientWidth||390)), vert=cw<760, s=tkStats(p), taken=tkTaken(p);
@@ -998,8 +1040,11 @@ function vTruckOne(p){
   <div class="tkstats"><div><b>${s.pct}%</b>deck used</div><div><b>${fmtFt(s.open)}</b>open at back</div><div><b>${s.on}/${s.all}</b>loaded</div></div>
   ${warn.length?`<div class="tkwarn">${warn.map(([n,b,w])=>`<div>⚠️ <b>${n}. ${esc(b.name)}</b> ${esc(w)}</div>`).join("")}</div>`:""}
   ${vert?"":acts}
+  <div class="tkviews"><div class="chips" style="margin:0">${[["top","Top"],["3d","3D"],["side","Side"]].map(([k,n])=>`<button type="button" class="${tkView===k?"on":""}" data-tkview="${k}">${n}</button>`).join("")}</div>${tkView==="3d"?`<span class="tkrots"><button type="button" class="small" data-tkrot="-1" aria-label="Turn left">↺</button><button type="button" class="small" data-tkrot="1" aria-label="Turn right">↻</button></span>`:""}</div>
+  ${tkView!=="top"?`<div class="tk3wrap${vert?" vert":""}"><div class="tk3w">${tkView==="3d"?tk3dSvg(p,vert?cw:cw-10):tkSideSvg(p,cw)}<p class="small muted">${tkView==="3d"?"Use ↺ ↻ to look from another side. Numbers are the loading order.":"Seen from the side, cab on the left. The red line is the roof."} Red means too tall or overlapping. Dashed outlines with "height?" have no height saved yet. Tap a box to select it. To move things, go back to Top.</p>
+  <div class="acts"><button type="button" data-tk="copy">Copy load order</button></div></div></div>${vert&&acts?`<div class="tktray fixed">${acts}</div>`:""}`:`
   <div class="tkwrap${vert?" vert":""}">${vert?"":list}<div class="tkdeckw">${tkSvg(p,vert,F)}<p class="small muted">To scale: 1 square = 1 ft. Numbers are the loading order, front to back.${d.wells?" Gray boxes are the wheel wells.":""}</p>
-  <div class="acts"><button type="button" data-tk="copy">Copy load order</button><button type="button" data-tk="clear">Take everything off</button><button type="button" class="g" data-tk="del">Delete this plan</button></div></div></div>${vert?list:""}`;
+  <div class="acts"><button type="button" data-tk="copy">Copy load order</button><button type="button" data-tk="clear">Take everything off</button><button type="button" class="g" data-tk="del">Delete this plan</button></div></div></div>${vert?list:""}`}`;
 }
 const tkT={}; let tkDirty=null;
 async function tkSave(p,quiet){ trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(async()=>{ delete tkT[p.id]; try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
