@@ -809,7 +809,7 @@ function ucAssign(people){ ucMap={}; [...people].sort((a,b)=>a.toLowerCase().loc
 function ucol(n){ return ucMap[n]||UCOL[uhash(n)]; }
 let logWho="";
 function vLog(){
-  const people=[...new Set(logs.map(l=>who(l.by)))].sort((a,b)=>a.localeCompare(b)); ucAssign(people); const L=logWho?logs.filter(l=>who(l.by)===logWho):logs;
+  const people=[...new Set(logs.map(l=>who(l.by)))].sort((a,b)=>a.localeCompare(b)); ucAssign(people); if(logWho&&!people.includes(logWho)) logWho=""; const L=logWho?logs.filter(l=>who(l.by)===logWho):logs;
   const pill=n=>`<span class="upill" style="--uc:${ucol(n)}">${esc(n)}</span>`;
   return `<h2>Activity</h2><p class="muted">The latest 150 changes, newest first. Each person has their own color. Tap a name to see only their changes.</p>
   ${people.length>1?`<div class="chips ulegend"><button class="${logWho?"":"on"}" data-logwho="">Everyone</button>${people.map(n=>`<button class="${logWho===n?"on":""}" data-logwho="${esc(n)}" style="--uc:${ucol(n)}"><i></i>${esc(n)}</button>`).join("")}</div>`:""}`
@@ -981,8 +981,8 @@ function vTruckOne(p){
   <div class="tkwrap${vert?" vert":""}">${vert?"":list}<div class="tkdeckw">${tkSvg(p,vert,F)}<p class="small muted">To scale: 1 square = 1 ft. Numbers are the loading order, front to back.${d.wells?" Gray boxes are the wheel wells.":""}</p>
   <div class="acts"><button type="button" data-tk="copy">Copy load order</button><button type="button" data-tk="clear">Take everything off</button><button type="button" class="g" data-tk="del">Delete this plan</button></div></div></div>${vert?list:""}`;
 }
-let tkT=null;
-async function tkSave(p,quiet){ trucks.set(p.id,p); clearTimeout(tkT); if(!quiet) render(); tkT=setTimeout(async()=>{ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } },350); }
+let tkT=null, tkDirty=null;
+async function tkSave(p,quiet){ trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT); if(!quiet) render(); tkT=setTimeout(async()=>{ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
 function tkPt(e){ const s=$("#tksvg"); if(!s) return null; const r=s.getBoundingClientRect(), F=+s.dataset.f, vert=!!s.dataset.vert, px=e.clientX-r.left-(+s.dataset.ml), py=e.clientY-r.top-(+s.dataset.mt);
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return null; return vert?{u:py/F,v:px/F}:{u:px/F,v:py/F}; }
 const snap=x=>Math.round(x*2)/2;
@@ -1552,7 +1552,7 @@ function start(u){
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
     if(!sheet) render(); if(first){ route(); setTimeout(fillInkLinks,1500); } },
     err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
-  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); if(!tkDrag) trucks=new Map(all.filter(p=>p.type==="truck").map(p=>[p.id,p])); snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((view==="pack"||view==="giveaways"||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&document.activeElement?.id!=="tkq"))&&!sheet) render(); },()=>{});
+  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); if(!tkDrag){ const nt=new Map(all.filter(p=>p.type==="truck").map(p=>[p.id,p])); if(tkDirty&&trucks.has(tkDirty)) nt.set(tkDirty,trucks.get(tkDirty)); trucks=nt; } snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((view==="pack"||view==="giveaways"||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
 }
 (async()=>{
