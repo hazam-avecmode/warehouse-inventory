@@ -916,6 +916,8 @@ function tkSync(p){ // make sure every packing list line has a piece
   const pk=packs.get(p.pack); if(!pk) return false; let ch=false; p.pieces=p.pieces||[];
   pk.lines.forEach((l,i)=>{ if(!l.item) return; const key="L"+i+":"+l.item; if(p.pieces.some(x=>x.key===key)) return; const it=items.get(l.item), sz=itemSize(it);
     p.pieces.push({id:rid(),key,item:l.item,name:it?it.name:l.text,qty:l.qty>1?l.qty:0,l:sz?sz.l:0,w:sz?sz.w:0,h:sz?sz.h:null,placed:false}); ch=true; });
+  for(const pc of p.pieces){ if(!pc.item||pc.own) continue; const it=items.get(pc.item), sz=itemSize(it); if(!sz) continue; // follow the item's saved size
+    if(Math.abs(sz.l-pc.l)>1e-6||Math.abs(sz.w-pc.w)>1e-6||(sz.h||null)!==(pc.h||null)||(it.name&&it.name!==pc.name)){ Object.assign(pc,{l:sz.l,w:sz.w,h:sz.h||null,name:it.name||pc.name}); ch=true; } }
   return ch; }
 const tkA=pc=>pc.rot?pc.w:pc.l, tkB=pc=>pc.rot?pc.l:pc.w;
 const tkBases=p=>(p.pieces||[]).filter(x=>x.placed&&!x.on);
@@ -1003,7 +1005,7 @@ document.addEventListener("change",e=>{ if(e.target.id==="tkt"){ const d=TRUCKS[
 document.addEventListener("input",e=>{ if(e.target.id==="tkq"){ tkQ=e.target.value; const pos=e.target.selectionStart; render(); const i=$("#tkq"); if(i){ i.focus(); try{i.setSelectionRange(pos,pos);}catch(_){} } } });
 document.addEventListener("submit",async e=>{ if(e.target.id!=="tksz") return; e.preventDefault(); const p=trucks.get(curTruck), pc=p&&p.pieces.find(x=>x.id===e.target.dataset.tkpc); if(!pc) return;
   const l=+$("#tsl").value, w=+$("#tsw").value, h=+$("#tsh").value||null; if(!(l>0&&w>0)) return toast("Enter a length and width");
-  Object.assign(pc,{l:Math.max(l,w),w:Math.min(l,w),h}); if($("#tsv")?.checked){ const it=items.get(pc.item); if(it) await saveItem({...it,dimL:Math.round(pc.l*12),dimW:Math.round(pc.w*12),dimH:h?Math.round(h*12):it.dimH||null},null,{}); }
+  Object.assign(pc,{l:Math.max(l,w),w:Math.min(l,w),h,own:!$("#tsv")?.checked}); if($("#tsv")?.checked){ const it=items.get(pc.item); if(it) await saveItem({...it,dimL:Math.round(pc.l*12),dimW:Math.round(pc.w*12),dimH:h?Math.round(h*12):it.dimH||null},null,{}); }
   if(!pc.name) pc.name="Extra"; closeSheet(); tkSave(p); });
 document.addEventListener("click",async e=>{
   const tf=e.target.closest("[data-tkfrom]"); if(tf){ curTruck=null; setView("trucks"); const s=$("#tkp"); if(s) s.value=tf.dataset.tkfrom; return; }
