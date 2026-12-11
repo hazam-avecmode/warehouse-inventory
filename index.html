@@ -288,7 +288,7 @@ async function decode(file){
 /* ---------- data writes ---------- */
 async function saveItem(it, act, extra){
   if(!db) return toast("Not connected. Sign in to save.");
-  it.updatedAt=Date.now(); it.updatedBy=me; if(it.kind==="build") it.loc2=it.pallet==="4x8"?nextBin(it.loc):"";
+  it.updatedAt=Date.now(); it.updatedBy=me; if(it.kind==="build") it.loc2=it.pallet==="4x8"&&it.loc?(it.loc2&&up(it.loc2)!==up(it.loc)?up(it.loc2):nextBin(it.loc)):"";
   try{ await db.collection("items").doc(it.id).set(JSON.parse(JSON.stringify({...it,id:undefined}))); items.set(it.id,{...it});
     if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
   catch(e){ toast("Couldn't save: "+(e&&e.message||"no permission")); return false; }
@@ -930,36 +930,38 @@ function fld(id,lab,val,type,extra){ return `<div><label for="${id}">${lab}</lab
 function nextTag(kind){ const P=TAGP[kind]||"M", re=new RegExp("^"+P+"-(\\d+)$"); let m=0; for(const i of items.values()){ const x=String(i.tag||"").match(re); if(x) m=Math.max(m,+x[1]); } return P+"-"+String(m+1).padStart(4,"0"); }
 const rng=(a,b,w)=>{ const o=[]; for(let i=a;i<=b;i++) o.push(w?String(i).padStart(w,"0"):String(i)); return o; };
 const SPOT=[["sz","Zone",Object.keys(ZONES)],["sb","Section",LET.split("")],["sl","Shelf",rng(1,3)],["sp","Bin",["L","M","R"]]];
-function spotPicker(loc,kind){
+function spotPicker(loc,kind,loc2){
   const p=up(loc).split("-");
-  return `<fieldset class="spot"><legend>Where it's stored</legend><button type="button" class="limbobtn${loc?"":" on"}" data-limbo="1">🕳️ No home yet, put it in Limbo</button><button type="button" class="p mapbtn" data-mappick="1">🗺️ Pick the spot on the map</button><div class="small muted" style="margin:8px 0 4px">Or choose it from the lists:</div>${kind==="giveaway"?`<div class="small muted" style="margin:4px 0 6px">Giveaway pallets</div><div class="chips">${["GVY-1","GVY-2","GVY-3"].map(c=>`<button type="button" class="${up(loc)===c?"on":""}" data-pallet="${c}">${c}</button>`).join("")}</div><div class="small muted" style="margin-bottom:4px">Or pick a rack spot:</div>`:""}<div class="spotsel">${SPOT.map(([id,lab,opts],i)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-spotpart="1"><option value="">${i?"–":"Pick"}</option>${opts.map(o=>`<option ${p[i]===o?"selected":""} value="${o}">${i===0?o+" · "+ZONES[o][0]:o}</option>`).join("")}</select></div>`).join("")}</div>
+  return `<fieldset class="spot"><legend>Where it's stored</legend><button type="button" class="limbobtn${loc?"":" on"}" data-limbo="1">🕳️ No home yet, put it in Limbo</button><button type="button" class="p mapbtn" data-mappick="1">🗺️ Pick the spot on the map</button><input type="hidden" id="fl2" value="${esc(loc2||"")}"><div class="small muted" style="margin:8px 0 4px">Or choose it from the lists:</div>${kind==="giveaway"?`<div class="small muted" style="margin:4px 0 6px">Giveaway pallets</div><div class="chips">${["GVY-1","GVY-2","GVY-3"].map(c=>`<button type="button" class="${up(loc)===c?"on":""}" data-pallet="${c}">${c}</button>`).join("")}</div><div class="small muted" style="margin-bottom:4px">Or pick a rack spot:</div>`:""}<div class="spotsel">${SPOT.map(([id,lab,opts],i)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-spotpart="1"><option value="">${i?"–":"Pick"}</option>${opts.map(o=>`<option ${p[i]===o?"selected":""} value="${o}">${i===0?o+" · "+ZONES[o][0]:o}</option>`).join("")}</select></div>`).join("")}</div>
   <div class="inline" style="margin-top:6px">${fld("fl","Spot address",loc,"",'placeholder="RNT-C-2-L" autocapitalize="characters"')}<button type="button" data-scanto="fl">Scan spot</button></div>
   ${kind!=="box"&&kind!=="giveaway"?(()=>{ const bxs=[...items.values()].filter(i=>i.kind==="box"&&i.tag).sort((a,b)=>String(a.tag).localeCompare(String(b.tag))); return `<div style="margin-top:10px"><label for="fbx">Or put it inside a Ropak</label><div class="inline">${bxs.length?`<select id="fbx"><option value="">Not in a Ropak</option>${bxs.map(b=>`<option value="${esc(b.tag)}" ${up(loc)===up(b.tag)?"selected":""}>📦 ${esc(b.tag)}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}${b.loc?" ("+esc(b.loc)+")":""}</option>`).join("")}</select>`:`<span class="small muted" style="flex:1">No Ropaks set up yet</span>`}<button type="button" class="p" data-scanbox="fl">📦 Scan Ropak</button></div></div>`; })():""}
-  <div id="spv" class="small" style="margin-top:8px">${loc?(isBoxTag(loc)?"📦 "+esc(up(loc)):label(loc)):!loc?'<span class="muted">Goes to <b>Limbo</b> until you give it a spot from the Limbo tab.</span>':'<span class="muted">Pick the rack above, or scan the spot label. Floor spots can be typed, like BLD-1.</span>'}</div></fieldset>`;
+  <div id="spv" class="small" style="margin-top:8px">${loc?(isBoxTag(loc)?"📦 "+esc(up(loc)):label(loc)+(loc2?` <span class="muted">+ also takes</span> ${label(loc2)}`:"")):!loc?'<span class="muted">Goes to <b>Limbo</b> until you give it a spot from the Limbo tab.</span>':'<span class="muted">Pick the rack above, or scan the spot label. Floor spots can be typed, like BLD-1.</span>'}</div></fieldset>`;
 }
 function mapPick(){
   let box=$("#mp"); if(!box){ box=document.createElement("div"); box.id="mp"; document.body.append(box);
-    box.addEventListener("click",e=>{ e.stopPropagation(); const t=e.target.closest("[data-mpx],[data-spot],[data-mpback],[data-mpcell],[data-mpzone]"); if(!t){ if(e.target.classList.contains("mpv")) box.innerHTML=""; return; }
+    box.addEventListener("click",e=>{ e.stopPropagation(); const t=e.target.closest("[data-mpx],[data-spot],[data-mpback],[data-mpcell],[data-mpzone],[data-mpuse]"); if(!t){ if(e.target.classList.contains("mpv")) box.innerHTML=""; return; }
       if(t.dataset.mpx!==undefined) return box.innerHTML="";
       if(t.dataset.mpback!==undefined) return mapStep();
       if(t.dataset.mpzone) return mapSet(t.dataset.mpzone);
-      if(t.dataset.mpcell) return mapSet(t.dataset.mpcell);
-      const c=t.dataset.spot; if(/^[A-Z]{3}-[A-Z]$/.test(c)) return rackStep(c); return zoneStep(c); }); }
+      if(t.dataset.mpcell){ if(!two()) return mapSet(t.dataset.mpcell); const c=t.dataset.mpcell, i=mpSel.indexOf(c); if(i>=0) mpSel.splice(i,1); else { mpSel.push(c); if(mpSel.length>2) mpSel.shift(); } return rackStep(mpSec); }
+      if(t.dataset.mpuse!==undefined){ const [a,b]=[...mpSel].sort((x,y)=>{ const bi=v=>"LMR".indexOf(v.split("-")[3]); return x.split("-")[2]-y.split("-")[2]||bi(x)-bi(y); }); return mapSet(a,b); }
+      const c=t.dataset.spot; if(/^[A-Z]{3}-[A-Z]$/.test(c)){ mpSel=[]; const cur=up($("#fl")?.value||""); if(cur.startsWith(c+"-")){ mpSel=[cur]; const c2=up($("#fl2")?.value||""); if(two()&&c2.startsWith(c+"-")) mpSel.push(c2); } return rackStep(c); } return zoneStep(c); }); }
   mapStep();
 }
+let mpSel=[], mpSec=""; const two=()=>$("#fps")?.value==="4x8";
 const mpHead=(t,back)=>`<div class="shead"><h2 style="margin:0">${t}</h2><button type="button" class="g" data-mpx="1" aria-label="Close">✕</button></div>${back?`<button type="button" class="small" data-mpback="1" style="margin:6px 0">← Back to the map</button>`:""}`;
 function mapStep(){ const cur=$("#fl")?.value||"";
   $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead("Tap where it goes")}<p class="small muted" style="margin:4px 0 8px">Tap a rack section (the small boxes in the rack rows) or a floor zone. North is up.</p>${mapSvg(cur)}</div></div>`; }
 function zoneStep(z){ const v=ZONES[z]; if(!v) return;
   $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead(esc(z)+" · "+esc(v[0]),1)}<p class="muted">This is a floor area, not a rack. Use it as the spot?</p><div class="acts"><button type="button" class="p" data-mpzone="${esc(z)}">Store it in ${esc(z)}</button></div></div></div>`; }
-function rackStep(sec){ const z=ZONES[sec.split("-")[0]], cur=up($("#fl")?.value||""), n=c=>countIn(c);
+function rackStep(sec){ mpSec=sec; const z=ZONES[sec.split("-")[0]], cur=up($("#fl")?.value||""), n=c=>countIn(c), tw=two(), isOn=c=>tw?mpSel.includes(c):cur===c;
   const lv=[["3","Shelf 3<br>top"],["2","Shelf 2"],["1","Shelf 1<br>floor"]];
-  $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead("Section "+esc(sec),1)}<p class="small muted" style="margin:2px 0">${esc(z?z[0]:"")} · pick the shelf and the bin. You're looking at the rack face on.</p>
+  $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead("Section "+esc(sec),1)}<p class="small muted" style="margin:2px 0">${esc(z?z[0]:"")} · ${tw?`<b style="color:var(--ink)">4×8 pallet: tap the 2 spots it will take</b> (${mpSel.length} of 2 picked).`:"pick the shelf and the bin."} You're looking at the rack face on.</p>
   <div class="rk" style="--zc:${z?z[1]:"#333"}"><div></div><div class="bl">Left</div><div class="bl">Middle</div><div class="bl">Right</div>
-  ${lv.map(([l,lab])=>`<div class="lv">${lab}</div>${["L","M","R"].map(b=>{ const c=`${sec}-${l}-${b}`, k=n(c); return `<button type="button" data-mpcell="${c}" class="${cur===c?"on":""}">${l}-${b}<small>${k?k+" item"+(k>1?"s":""):"empty"}</small></button>`; }).join("")}`).join("")}</div>
-  <div class="acts"><button type="button" class="g" data-mpzone="${esc(sec)}">Just the section (${esc(sec)})</button></div></div></div>`; }
-function mapSet(code){ const p=code.split("-"); SPOT.forEach(([id],i)=>{ const el=$("#"+id); if(el) el.value=p[i]||""; }); syncSpot(); const bx=$("#fbx"); if(bx) bx.value=""; $("#mp").innerHTML=""; toast("Spot set to "+code); }
-function syncSpot(){ $("[data-limbo]")?.classList.remove("on"); const v=SPOT.map(([id])=>$("#"+id).value); let parts=[]; for(const x of v){ if(!x) break; parts.push(x); } $("#fl").value=parts.join("-"); $("#spv").innerHTML=parts.length?label(parts.join("-")):""; }
+  ${lv.map(([l,lab])=>`<div class="lv">${lab}</div>${["L","M","R"].map(b=>{ const c=`${sec}-${l}-${b}`, k=n(c); return `<button type="button" data-mpcell="${c}" class="${isOn(c)?"on":""}">${l}-${b}<small>${k?k+" item"+(k>1?"s":""):"empty"}</small></button>`; }).join("")}`).join("")}</div>
+  <div class="acts">${tw?`<button type="button" class="p" data-mpuse="1" ${mpSel.length===2?"":"disabled"}>Use these 2 spots</button>`:""}<button type="button" class="g" data-mpzone="${esc(sec)}">Just the section (${esc(sec)})</button></div></div></div>`; }
+function mapSet(code,code2){ const p=code.split("-"); SPOT.forEach(([id],i)=>{ const el=$("#"+id); if(el) el.value=p[i]||""; }); syncSpot(); const bx=$("#fbx"); if(bx) bx.value=""; if(code2&&$("#fl2")){ $("#fl2").value=code2; $("#spv").innerHTML+=` <span class="muted">+ also takes</span> ${label(code2)}`; } $("#mp").innerHTML=""; toast(code2?`Spots set to ${code} and ${code2}`:"Spot set to "+code); }
+function syncSpot(){ $("[data-limbo]")?.classList.remove("on"); if($("#fl2")) $("#fl2").value=""; const v=SPOT.map(([id])=>$("#"+id).value); let parts=[]; for(const x of v){ if(!x) break; parts.push(x); } $("#fl").value=parts.join("-"); $("#spv").innerHTML=parts.length?label(parts.join("-")):""; }
 function editForm(it){
   const k=it.kind||"material", kinds=FORM_KINDS.includes(k)?FORM_KINDS:[...FORM_KINDS,k];
   openSheet(`<div class="shead"><h2>${it.id?"Edit item":"Add an item"}</h2>${X}</div><form id="ef" data-id="${esc(it.id||"")}">
@@ -967,20 +969,21 @@ function editForm(it){
   ${k==="giveaway"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||CLIENTS[0], isOther=cur&&!known.includes(cur);
     return `<div class="grid2"><div><label for="fc">Client</label><select id="fc">${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${isOther?"selected":""}>Other client…</option></select>
     <input id="fco" placeholder="Client name" value="${isOther?esc(cur):""}" style="margin-top:6px" ${isOther?"":"hidden"}></div>`+`</div>`; })():""}
+  ${k==="build"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||"";
+    return `<div><label for="fbc">Client</label><select id="fbc"><option value="">No client</option>${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${cur&&!known.includes(cur)?"selected":""}>Other client…</option></select><input id="fbco" placeholder="Client name" value="${esc(cur&&!known.includes(cur)?cur:"")}" ${cur&&!known.includes(cur)?"":"hidden"} style="margin-top:6px"></div>`; })():""}
   ${k==="material"?`${fld("fn","Material name",it.name,"",'required placeholder="Baltic birch plywood, MDF, pine, steel square tube…"')}
   <div class="grid2"><div><label for="fmf">What form is it?</label><select id="fmf">${Object.entries(MFORMS).map(([a,b])=>`<option value="${a}" ${a===(it.mform||"sheet")?"selected":""}>${b}</option>`).join("")}</select></div>
   ${(()=>{ const mf=it.mform||"sheet"; const dl=(id,arr)=>`<datalist id="${id}">${arr.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`;
     return fld("fth",mf==="sheet"?"Thickness":mf==="lumber"?"Size (nominal)":mf==="metal"?"Profile and gauge":"Thickness or profile",it.thick,"",'list="dlth" placeholder="Pick or type"')+dl("dlth",MTHICK[mf])+
       (mf==="sheet"?fld("fsz","Sheet size",it.size,"",'list="dlsz" placeholder="4\' x 8\'"')+dl("dlsz",MSIZE):fld("flen","Length",it.length,"",'list="dllen" placeholder="8\'"')+dl("dllen",MLEN)); })()}</div>`
   :fld("fn","Item name",it.name,"",'required placeholder="What people call it"')}
-  ${spotPicker(it.loc||(k==="giveaway"?"GVY-1":""),k)}
+  ${k==="build"?`<div><label for="fps">Pallet size</label><select id="fps">${[["4x4","4×4 pallet (1 spot)"],["4x8","4×8 pallet (2 spots side by side)"],["floor","Too big for the rack (floor)"],["none","Not on a pallet"]].map(([v,n])=>`<option value="${v}" ${(it.pallet||"4x4")===v?"selected":""}>${n}</option>`).join("")}</select></div>`:""}
+  ${spotPicker(it.loc||(k==="giveaway"?"GVY-1":""),k,it.loc2)}
   <div class="grid2">${fld("ft","Item tag (printed on the label)",it.tag||nextTag(k),"",'autocapitalize="characters"')}${k==="build"?fld("fj","Job number",it.job):""}
   
   ${k==="giveaway"||k==="material"||k==="part"||k==="misc"?fld("fq",k==="giveaway"?"Quantity on hand":"Quantity",it.qty,"number",'inputmode="numeric"')+(k!=="giveaway"?fld("fu","Unit",it.unit,"",'placeholder="sheets, boxes, ft"'):`<div><label for="fu">Counted in</label><select id="fu">${GUNITS.map(u=>`<option ${u===gUnit(it)?"selected":""}>${u}</option>`).join("")}</select></div>`+fld("fpc","Items per bundle (optional)",it.perCase,"number"))+fld("fm","Flag when at or below",it.min,"number",'inputmode="decimal"'):""}</div>
   ${k==="build"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||"", fn=[...new Set([...[...fests.values()].map(f=>f.name),...[...items.values()].flatMap(i=>i.festivals||[])])].filter(Boolean).sort(), mine=it.festivals||[];
-    return `<div class="grid2"><div><label for="fbc">Client</label><select id="fbc"><option value="">No client</option>${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${cur&&!known.includes(cur)?"selected":""}>Other client…</option></select><input id="fbco" placeholder="Client name" value="${esc(cur&&!known.includes(cur)?cur:"")}" ${cur&&!known.includes(cur)?"":"hidden"} style="margin-top:6px"></div>
-    <div><label for="fps">Pallet size</label><select id="fps">${[["4x4","4×4 pallet (1 spot)"],["4x8","4×8 pallet (2 spots side by side)"],["floor","Too big for the rack (floor)"],["none","Not on a pallet"]].map(([v,n])=>`<option value="${v}" ${(it.pallet||"4x4")===v?"selected":""}>${n}</option>`).join("")}</select></div></div>
-    <div><label>Festivals it's used for</label><div class="chips fchips">${fn.map(f=>`<label class="chk"><input type="checkbox" name="fbf" value="${esc(f)}" ${mine.includes(f)?"checked":""}> ${esc(f)}</label>`).join("")||`<span class="small muted">No festivals yet. Type them below.</span>`}</div>${fld("fbx2","Other festivals (comma between)","","",'placeholder="e.g. ACL, Lolla, SXSW"')}</div>`; })():""}
+    return `<div><label>Festivals it's used for</label><div class="chips fchips">${fn.map(f=>`<label class="chk"><input type="checkbox" name="fbf" value="${esc(f)}" ${mine.includes(f)?"checked":""}> ${esc(f)}</label>`).join("")||`<span class="small muted">No festivals yet. Type them below.</span>`}</div>${fld("fbx2","Other festivals (comma between)","","",'placeholder="e.g. ACL, Lolla, SXSW"')}</div>`; })():""}
   ${k==="rental"?fld("fq","How many do you have?",it.qty,"number",'inputmode="numeric" placeholder="1"'):""}
   ${fld("flk","Order link (optional)",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://… where to buy more"')}
   ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
@@ -991,13 +994,14 @@ function editForm(it){
   $("#fc")?.addEventListener("change",()=>{ const o=$("#fc").value==="__other"; $("#fco").hidden=!o; if(o) $("#fco").focus(); });
   $("#fmf")?.addEventListener("change",()=>{ const cur=readForm(it); if(!it.tag) delete cur.tag; cur.thick=""; editForm({...it,...cur,mform:$("#fmf").value}); });
   $("#fk").addEventListener("change",()=>{ const nk=$("#fk").value, cur=readForm(it); if(!it.tag) delete cur.tag; editForm({...it,...cur,kind:nk}); });
-  $("#fl").addEventListener("input",()=>{ const v=up($("#fl").value); $("[data-limbo]")?.classList.toggle("on",!v); $("#spv").innerHTML=v?(isBoxTag(v)?"📦 "+esc(v):label(v)):""; if($("#fbx")) $("#fbx").value=boxByTag(v)?v:""; const p=v.split("-"); SPOT.forEach(([id],i)=>{ const e=$("#"+id); e.value=[...e.options].some(o=>o.value===p[i])?p[i]:""; }); });
+  $("#fps")?.addEventListener("change",()=>{ if($("#fps").value!=="4x8"&&$("#fl2")) $("#fl2").value=""; });
+  $("#fl").addEventListener("input",()=>{ if($("#fl2")) $("#fl2").value=""; const v=up($("#fl").value); $("[data-limbo]")?.classList.toggle("on",!v); $("#spv").innerHTML=v?(isBoxTag(v)?"📦 "+esc(v):label(v)):""; if($("#fbx")) $("#fbx").value=boxByTag(v)?v:""; const p=v.split("-"); SPOT.forEach(([id],i)=>{ const e=$("#"+id); e.value=[...e.options].some(o=>o.value===p[i])?p[i]:""; }); });
 }
 function readForm(base){
   const v=id=>{ const e=$("#"+id); return e?e.value.trim():undefined; }, o={kind:v("fk"),name:v("fn"),loc:up(v("fl")),keywords:v("fw"),notes:v("fo")};
   if(v("ft")!==undefined) o.tag=up(v("ft")); if(v("fj")!==undefined) o.job=v("fj"); if(v("fc")!==undefined){o.client=v("fc")==="__other"?v("fco"):v("fc");o.campaign=v("fg");}
   if(v("fq")!==undefined){ o.qty=v("fq")===""?null:num(v("fq")); o.min=v("fm")===""?null:num(v("fm")); } if(v("fu")!==undefined) o.unit=v("fu"); if(v("fpc")!==undefined) o.perCase=v("fpc")===""?null:num(v("fpc"));
-  if(v("fps")!==undefined){ o.pallet=v("fps"); o.client=v("fbc")==="__other"?v("fbco"):v("fbc"); o.festivals=[...new Set([...[...document.querySelectorAll('input[name=fbf]:checked')].map(x=>x.value),...v("fbx2").split(",").map(x=>x.trim()).filter(Boolean)])]; o.loc2=o.pallet==="4x8"?nextBin(o.loc):""; }
+  if(v("fps")!==undefined){ o.pallet=v("fps"); o.client=v("fbc")==="__other"?v("fbco"):v("fbc"); o.festivals=[...new Set([...[...document.querySelectorAll('input[name=fbf]:checked')].map(x=>x.value),...v("fbx2").split(",").map(x=>x.trim()).filter(Boolean)])]; o.loc2=o.pallet==="4x8"?(v("fl2")||nextBin(o.loc)):""; }
   if(v("flk")!==undefined){ let l=v("flk"); if(l&&!/^https?:\/\//i.test(l)) l="https://"+l; o.link=l; }
   if(v("fm")===undefined) delete o.min;
   if(v("fmf")!==undefined){ o.mform=v("fmf"); o.thick=v("fth")||""; if(v("fsz")!==undefined){ o.size=v("fsz"); o.length=""; } if(v("flen")!==undefined){ o.length=v("flen"); o.size=""; } }
