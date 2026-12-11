@@ -134,7 +134,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 </head>
 <body>
 <header class="top">
-  <div class="bar"><h1>AvecMode Inventory</h1><button id="who" class="hb" hidden></button></div>
+  <div class="bar"><h1><a href="#" id="home" style="color:inherit;text-decoration:none">AvecMode Inventory</a></h1><button id="who" class="hb" hidden></button></div>
   <div class="cmds" id="cmds"></div>
   <nav class="tabs" id="tabs"></nav><nav class="subtabs" id="subtabs"></nav>
 </header>
@@ -311,6 +311,7 @@ async function addLog(e){ try{ await db.collection("log").doc(rid()).set({t:Date
 async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(); items.delete(it.id); await addLog({act:"delete",item:it.id,name:it.name,from:it.loc}); closeSheet(); render(); toast("Deleted"); }catch(e){ toast("Couldn't delete"); } }
 
 /* ---------- views ---------- */
+function goHome(){ q=""; kindF=""; setView("find"); }
 function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){
   $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button><button data-tab="map" class="mapcmd${view==="map"?" on":""}">🗺️ Map</button>`;
@@ -1165,7 +1166,7 @@ async function doAct(id,act){
 function confirmOver(it,n){ toast(`Only ${num(it.qty)} on hand. Fix the count first if that's wrong.`); return false; }
 
 /* ---------- events ---------- */
-document.addEventListener("click", async e=>{ if(e.target.closest("[data-mappick]")) return mapPick();
+document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.preventDefault(); return goHome(); } if(e.target.closest("[data-mappick]")) return mapPick();
   const ra=e.target.closest("[data-repadd]"); if(ra){ const it=items.get(ra.dataset.repadd), left=it.kind==="build"?1:rTot(it)-num(it.broken); if(left<1) return toast("That's all of them");
     $("#repform").innerHTML=`<form id="rf" class="note"><div><label for="r1">What's wrong?</label><textarea id="r1" rows="2" placeholder="${it.kind==="build"?"e.g. corner panel cracked, LED strip out, needs repaint":"e.g. cracked leg, loose seat"}"></textarea></div><div style="margin:8px 0"><label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer">📷 Add a photo of the damage (optional)<input type="file" id="r2" accept="image/*" capture="environment" hidden></label> <span id="r2n" class="small muted"></span></div>${left>1?qtyPick("How many have this problem",left,1).replace(/id="a4"/,'id="a4"'):""}<div class="acts"><button class="p" type="submit">Mark as needing repair</button><button type="button" class="g" data-rcancel="1">Cancel</button></div></form>`;
     $("#r1").focus(); $("#rf").onsubmit=async ev=>{ ev.preventDefault(); const c={...items.get(it.id)}, n=Math.max(1,Math.min(rTot(c)-num(c.broken),Math.floor(num($("#a4")?.value||1)))), note=$("#r1").value.trim();
