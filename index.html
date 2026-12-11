@@ -977,18 +977,18 @@ async function labelPng(it){
   const sp=spotTxt(it), sq=lfmt()==="sq2", tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], col=z?z[1]:"#14212e", W=600, H=sq?600:400;
   const fit=(svg,x,y,w,h)=>svg.replace(/<svg\b([^>]*)>/,(m,a)=>`<svg${a.replace(/\s(width|height|x|y|preserveAspectRatio)="[^"]*"/g,"")} x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none">`);
   const qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
-  const nm=String(it.name||""), N=sq?28:17, cut=nm.length>N?(nm.lastIndexOf(" ",N)>4?nm.lastIndexOf(" ",N):N):nm.length, l1=nm.slice(0,cut), rest=nm.slice(cut).trim(), l2=rest.length>N?rest.slice(0,N-1)+"…":rest;
+  const nm=String(it.name||""), N=sq?28:14, cut=nm.length>N?(nm.lastIndexOf(" ",N)>4?nm.lastIndexOf(" ",N):N):nm.length, l1=nm.slice(0,cut), rest=nm.slice(cut).trim(), l2=rest.length>N?rest.slice(0,N-1)+"…":rest;
   const svg=sq?`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><g transform="translate(10 66) scale(.78)"><rect width="${W}" height="30" fill="${col}"/>
-  <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="30" y="70" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
+  <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="30" y="70" font-size="20" letter-spacing="1" fill="#555">AVECMODE</text>
   <text x="300" y="106" font-size="34" font-weight="700" text-anchor="middle">${esc(l1)}</text>${l2?`<text x="300" y="144" font-size="34" font-weight="700" text-anchor="middle">${esc(l2)}</text>`:""}
   <text x="300" y="184" font-size="17" letter-spacing="2" fill="#555" text-anchor="middle">${sp.k.toUpperCase()}</text><text x="300" y="248" font-size="64" font-weight="700" text-anchor="middle"${sp.v.length>12?` textLength="540" lengthAdjust="spacingAndGlyphs"`:""}>${esc(sp.v)}</text>
   <text x="300" y="566" font-size="22" letter-spacing="1" fill="#666" text-anchor="middle">${esc(tag)}</text></g>
   ${qr?fit(qr,170,275,260,260):""}</g></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><g transform="translate(8 40) scale(.8)"><rect width="36" height="${H}" fill="${col}"/>
-  <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="292" y="44" font-size="20" letter-spacing="1" fill="#555">AVECMODE · ${esc((KINDS[it.kind]||"").toUpperCase())}</text>
-  <text x="292" y="86" font-size="32" font-weight="700">${esc(l1)}</text>${l2?`<text x="292" y="122" font-size="32" font-weight="700">${esc(l2)}</text>`:""}
-  <text x="292" y="200" font-size="18" letter-spacing="2" fill="#555">${sp.k.toUpperCase()}</text><text x="292" y="262" font-size="64" font-weight="700"${sp.v.length>8?` textLength="270" lengthAdjust="spacingAndGlyphs"`:""}>${esc(sp.v)}</text><text x="292" y="300" font-size="22">${z?esc(z[0]):""}</text>
-  <text x="166" y="320" font-size="22" letter-spacing="1" fill="#666" text-anchor="middle">${esc(tag)}</text></g>
-  ${qr?fit(qr,56,70,220,220):""}</g></svg>`;
+  <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="292" y="62" font-size="20" letter-spacing="1" fill="#555">AVECMODE</text>
+  <text x="292" y="118" font-size="50" font-weight="700"${l1.length>10?` textLength="280" lengthAdjust="spacingAndGlyphs"`:""}>${esc(l1)}</text>${l2?`<text x="292" y="170" font-size="50" font-weight="700"${l2.length>10?` textLength="280" lengthAdjust="spacingAndGlyphs"`:""}>${esc(l2)}</text>`:""}
+  <text x="292" y="${l2?222:178}" font-size="18" letter-spacing="2" fill="#555">${sp.k.toUpperCase()}</text><text x="292" y="${l2?286:242}" font-size="64" font-weight="700"${sp.v.length>8?` textLength="280" lengthAdjust="spacingAndGlyphs"`:""}>${esc(sp.v)}</text><text x="292" y="${l2?320:276}" font-size="22">${z?esc(z[0]):""}</text>
+  <text x="166" y="330" font-size="22" letter-spacing="1" fill="#666" text-anchor="middle">${esc(tag)}</text></g>
+  ${qr?fit(qr,56,80,220,220):""}</g></svg>`;
   const img=new Image(); img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); await img.decode();
   const c=document.createElement("canvas"); c.width=W; c.height=H; c.getContext("2d").drawImage(img,0,0);
   return await new Promise(r=>c.toBlob(r,"image/png"));
@@ -1010,21 +1010,21 @@ function printLabel(it){
 .m{display:flex;flex-direction:column;align-items:center;flex:1;justify-content:center}.q svg{width:.82in;height:.82in;display:block}.sn{font-size:6pt;color:#666;letter-spacing:.05em;margin-top:1px}
 .tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body>
 <div class="tip">Print at 100% scale with the 2 × 2 in paper size.</div>
-<div class="pg"><div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="n">${esc(it.name)}</div>
+<div class="pg"><div class="l"><div class="b">AvecMode</div><div class="n">${esc(it.name)}</div>
 <div class="k">${sp.k}</div><div class="sp" style="font-size:${sp.v.length<=10?17:13}pt">${esc(sp.v)}</div>
 <div class="m"><div class="q">${qr}</div><div class="sn">${esc(tag)}</div></div></div></div>
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
     const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close(); return; }
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Label ${esc(tag)}</title><style>
 ${lfmt()==="vc500"?"@page{size:50mm 34mm;margin:0}.l{zoom:.656}":"@page{size:3in 2in;margin:0}.pg{width:3in;height:2in;display:flex;align-items:center;padding-left:.03in;overflow:hidden}.l{flex:none;transform:scale(.8);transform-origin:left center}"}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif}
-.l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1.2in 1fr;grid-template-rows:auto auto 1fr auto;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
-.b{font-size:7pt;letter-spacing:.06em;color:#555;text-transform:uppercase}.n{font-size:11pt;font-weight:bold;line-height:1.1;max-height:2.3em;overflow:hidden}
-.t{grid-column:2;align-self:end}.k{font-size:6.5pt;letter-spacing:.08em;color:#555;text-transform:uppercase}.sp{font:bold 26pt/1 "Arial Narrow",Arial,sans-serif;white-space:nowrap}
+.l{width:3in;height:2in;padding:.1in .12in;display:grid;grid-template-columns:1.2in 1fr;grid-template-rows:1fr auto auto 1fr;gap:2px .08in;overflow:hidden;border-left:.12in solid ${z?z[1]:"#14212e"}}
+.b{font-size:7pt;letter-spacing:.06em;color:#555;text-transform:uppercase;align-self:end}.n{font:bold 16pt/1.05 "Arial Narrow",Arial,sans-serif;max-height:2.15em;overflow:hidden}
+.t{grid-column:2;align-self:start;margin-top:.06in}.k{font-size:6.5pt;letter-spacing:.08em;color:#555;text-transform:uppercase}.sp{font:bold 26pt/1 "Arial Narrow",Arial,sans-serif;white-space:nowrap}
 .q{grid-column:1;grid-row:1/5;align-self:center;text-align:center}.q svg{width:1.2in;height:1.2in;display:block}.sn{font-size:7pt;color:#666;letter-spacing:.05em;margin-top:2px}
-.s{grid-column:2;font-size:8pt;color:#222}.b,.n{grid-column:2}
+.s{grid-column:2;font-size:8pt;color:#222;align-self:start}.b,.n{grid-column:2}
 .tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body>
 <div class="tip">${lfmt()==="vc500"?"Brother VC-500W: choose the 50 mm tape and print at 100% scale.":"Print at 100% scale on a 3 × 2 inch label, or on plain paper and cut it out."}</div>
-<div class="pg"><div class="l"><div class="b">AvecMode · ${esc(KINDS[it.kind]||"")}</div><div class="q">${qr}<div class="sn">${esc(tag)}</div></div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t"><div class="k">${sp.k}</div><div class="sp" style="font-size:${sp.v.length<=7?26:sp.v.length<=10?20:15}pt">${esc(sp.v)}</div></div>
+<div class="pg"><div class="l"><div class="b">AvecMode</div><div class="q">${qr}<div class="sn">${esc(tag)}</div></div><div class="n">${esc(it.name)}${matSpec(it)?`<div style="font-weight:normal;font-size:8pt">${esc(matSpec(it))}</div>`:""}</div><div class="t"><div class="k">${sp.k}</div><div class="sp" style="font-size:${sp.v.length<=7?22:sp.v.length<=10?19:15}pt">${esc(sp.v)}</div></div>
 <div class="s">${z?esc(z[0]):""}</div></div></div>
 <script>setTimeout(()=>print(),400)<\/script></body></html>`;
   const w=window.open("","_blank"); if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close();
