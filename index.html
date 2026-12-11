@@ -1055,7 +1055,7 @@ function editForm(it){
   ${k==="build"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||"", fn=[...new Set([...[...fests.values()].map(f=>f.name),...[...items.values()].flatMap(i=>i.festivals||[])])].filter(Boolean).sort(), mine=it.festivals||[];
     return `<div><label>Festivals it's used for</label><div class="chips fchips">${fn.map(f=>`<label class="chk"><input type="checkbox" name="fbf" value="${esc(f)}" ${mine.includes(f)?"checked":""}> ${esc(f)}</label>`).join("")||`<span class="small muted">No festivals yet. Type them below.</span>`}</div>${fld("fbx2","Other festivals (comma between)","","",'placeholder="e.g. ACL, Lolla, SXSW"')}</div>`; })():""}
   ${k==="rental"?fld("fq","How many do you have?",it.qty,"number",'inputmode="numeric" placeholder="1"'):""}
-  ${fld("flk","Order link (optional)",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://… where to buy more"')}
+  ${k==="build"?"":fld("flk","Order link (optional)",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://… where to buy more"')}
   ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
   <label for="fo">Notes</label><textarea id="fo" rows="2">${esc(it.notes||"")}</textarea>
   ${it.id?"":`<label class="chk"><input type="checkbox" id="fpl" checked> Print a QR label after saving</label>`}
