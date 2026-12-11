@@ -1100,7 +1100,8 @@ async function labelPng(it){
   <text x="166" y="330" font-size="22" letter-spacing="1" fill="#666" text-anchor="middle">${esc(tag)}</text></g>
   ${qr?fit(qr,56,80,220,220):""}</g></svg>`;
   const img=new Image(); img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); await img.decode();
-  const c=document.createElement("canvas"); c.width=W*2; c.height=H*2; c.getContext("2d").drawImage(img,0,0,W*2,H*2);
+  const TW=Math.round(W*LPAD), c=document.createElement("canvas"); c.width=TW*2; c.height=H*2; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,W*2,H*2);
+  g.fillStyle="#e4e4e4"; for(const y of [0,c.height/2-3,c.height-6]) g.fillRect(c.width-6,y,6,6); // faint end marks so the printer feeds the full length before cutting
   return await new Promise(r=>c.toBlob(r,"image/png"));
 }
 async function saveLabelImage(it){
@@ -1110,11 +1111,12 @@ async function saveLabelImage(it){
   }catch(e){ toast("Couldn't make the label image"); }
 }
 function spotTxt(it){ return it.loc?{k:isBoxTag(it.loc)?"In Ropak":"Stored at",v:it.loc}:{k:"Stored at",v:"LIMBO"}; }
+const LPAD=1.3;
 async function printLabel(it){
   const tag=it.tag||it.id, f=lfmt(), sq=f==="sq2", vc=f==="vc500";
   const w=window.open("","_blank"); if(w) w.document.write("<p style='font:16px Arial;padding:20px'>Preparing label…</p>");
   let src; try{ const b=await labelPng(it); src=await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(b); }); }catch(e){ if(w) w.close(); return toast("Couldn't make the label"); }
-  const iw=sq?"2in":vc?"50mm":"3in", ih=sq?"2in":vc?"33.3mm":"2in";
+  const iw=sq?2*LPAD+"in":vc?50*LPAD+"mm":3*LPAD+"in", ih=sq?"2in":vc?"33.3mm":"2in";
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Label ${esc(tag)}</title><style>@page{size:${iw} ${ih};margin:0}html,body{margin:0}img{display:block;width:${iw};height:${ih}}.tip{font:13px Arial;padding:12px}@media print{.tip{display:none}}</style></head><body><div class="tip">Print at 100% scale${sq?" with the 2 × 2 in paper size":vc?" on the 50 mm tape":" on a 3 × 2 inch label"}.</div><img src="${src}" alt="Label ${esc(tag)}"><script>document.images[0].decode().then(()=>setTimeout(()=>print(),300))<\/script></body></html>`;
   if(!w){ download("label-"+tag+".html",html); return; } w.document.open(); w.document.write(html); w.document.close();
 }
