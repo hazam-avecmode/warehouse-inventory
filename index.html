@@ -86,6 +86,8 @@ details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--mut);trans
 .ulog{border-left:5px solid var(--uc);padding-left:10px}.upill{display:inline-block;background:var(--uc);color:#fff;font-weight:700;font-size:12px;padding:1px 8px;border-radius:99px;margin-right:4px}
 .ulegend button i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--uc);margin-right:6px}.ulegend button.on[data-logwho]:not([data-logwho=""]){background:var(--uc);border-color:var(--uc);color:#fff}.ulegend button.on i{background:#fff}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid3 label{font-size:13px}
+.szpv{font-size:13px;color:var(--acc2);margin:2px 0 8px;font-weight:600}.szwarn{background:#fff4d6;border:1px solid #e0b43c;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
+.pladd{display:flex;gap:8px;margin:12px 0}.pladd input{flex:1;min-width:0}.tkadds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .tkcust{margin:-4px 0 10px}.tkcust summary{cursor:pointer;color:var(--mut);padding:4px 0}.tkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.tkbar select{max-width:100%}
 .tkstats{display:flex;gap:8px;margin-bottom:10px}.tkstats div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mut)}.tkstats b{display:block;font:700 22px "Barlow Condensed",sans-serif;color:var(--ink)}
 .tkwarn{background:#fdecec;border:1px solid var(--bad);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:14px}
@@ -652,6 +654,13 @@ function vClients(){
   ${names.length?names.map(card).join(""):`<div class="empty">No builds or Ropaks yet.</div>`}`;
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-logwho]"); if(b){ logWho=b.dataset.logwho; render(); } });
+document.addEventListener("submit",async e=>{ if(e.target.id==="pladd"){ e.preventDefault(); const pk=packs.get(curPack), v=$("#pli").value; if(!pk||!v.trim()) return; if(await addLines(pk,v)){ toast("Added. Any truck plan for this list gets it too."); setTimeout(()=>$("#pli")?.focus(),0); } }
+  if(e.target.id==="tkadd"){ e.preventDefault(); const p=trucks.get(curTruck), pk=p&&packs.get(p.pack), v=$("#tka").value; if(!pk) return toast("This plan's packing list was deleted"); if(!v.trim()) return; closeSheet(); if(await addLines(pk,v)) toast("Added to the packing list and the tray"); } });
+document.addEventListener("click",async e=>{ const sp=e.target.closest("[data-splitline]"); if(sp){ e.stopPropagation(); const pk=packs.get(curPack); if(!pk) return; ensureLineIds(pk); const i=+sp.dataset.splitline, l=pk.lines[i];
+    const parts=l.text.split(SPLITRE).map(x=>x.trim()).filter(Boolean).map(parseLine).filter(x=>x.text).map(x=>{ const c=candidates(x.text,1)[0]; return {...x,id:rid(),item:c?c.id:null,done:false}; });
+    pk.lines.splice(i,1,...parts); await savePack({...pk}); const m=parts.filter(x=>x.item).length; toast(`Split into ${parts.length}. ${m} matched${m<parts.length?", tap Pick item on the rest":""}.`); return; }
+  const b=e.target.closest("[data-rmline]"); if(!b) return; e.stopPropagation(); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again"; return; }
+  const pk=packs.get(curPack); if(!pk) return; ensureLineIds(pk); pk.lines.splice(+b.dataset.rmline,1); await savePack({...pk}); toast("Removed. It comes off any truck plan too."); },true);
 /* ---------- snacks: shopping list for the runner ---------- */
 const snD={n:"",q:"",l:"",t:""};
 const snLink=u=>{ u=(u||"").trim(); return !u?"":/^https?:\/\//i.test(u)?u:"https://"+u; };
@@ -912,9 +921,18 @@ function itemSize(it){ if(!it) return null; const h=+it.dimH?+it.dimH/12:null;
   if(it.kind==="build"){ const p=it.pallet||"4x4"; return p==="4x4"?{l:4,w:4,h}:p==="4x8"?{l:8,w:4,h}:null; }
   if(it.kind==="box") return {l:4,w:4,h}; return null; }
 const tkStackable=pc=>{ const it=items.get(pc.item); return it&&it.kind==="box"; };
+const SPLITRE=/\n|[,;](?!\d{3}\b)/;
+const lineKey=(l,i)=>"L"+(l.id||i)+":"+l.item;
+function ensureLineIds(pk){ // give every line a stable id so truck plans survive adds and removes
+  if(pk.lines.every(l=>l.id)) return; const map={}; pk.lines.forEach((l,i)=>{ if(!l.id){ const old=lineKey(l,i); l.id=rid()+i; map[old]=lineKey(l,i); } });
+  for(const t of trucks.values()) if(t.pack===pk.id){ let ch=false; (t.pieces||[]).forEach(x=>{ if(map[x.key]){ x.key=map[x.key]; ch=true; } }); if(ch) tkSave(t,true); } }
+async function addLines(pk,raw){ ensureLineIds(pk); const ls=raw.split(SPLITRE).map(x=>x.trim()).filter(Boolean).map(parseLine).filter(l=>l.text);
+  if(!ls.length) return false; for(const l of ls){ const c=candidates(l.text,1)[0]; pk.lines.push({...l,id:rid(),item:c?c.id:null,done:false}); } return savePack({...pk}); }
 function tkSync(p){ // make sure every packing list line has a piece
   const pk=packs.get(p.pack); if(!pk) return false; let ch=false; p.pieces=p.pieces||[];
-  pk.lines.forEach((l,i)=>{ if(!l.item) return; const key="L"+i+":"+l.item; if(p.pieces.some(x=>x.key===key)) return; const it=items.get(l.item), sz=itemSize(it);
+  const keys=new Set(pk.lines.map((l,i)=>l.item?lineKey(l,i):"")), gone=p.pieces.filter(x=>x.key&&x.key[0]==="L"&&!keys.has(x.key));
+  for(const g of gone){ for(const k of p.pieces.filter(x=>x.on===g.id)){ k.on=null; k.placed=false; } } if(gone.length){ p.pieces=p.pieces.filter(x=>!gone.includes(x)); ch=true; }
+  pk.lines.forEach((l,i)=>{ if(!l.item) return; const key=lineKey(l,i); if(p.pieces.some(x=>x.key===key)) return; const it=items.get(l.item), sz=itemSize(it);
     p.pieces.push({id:rid(),key,item:l.item,name:it?it.name:l.text,qty:l.qty>1?l.qty:0,l:sz?sz.l:0,w:sz?sz.w:0,h:sz?sz.h:null,placed:false}); ch=true; });
   for(const pc of p.pieces){ if(!pc.item||pc.own) continue; const it=items.get(pc.item), sz=itemSize(it); if(!sz) continue; // follow the item's saved size
     if(Math.abs(sz.l-pc.l)>1e-6||Math.abs(sz.w-pc.w)>1e-6||(sz.h||null)!==(pc.h||null)||(it.name&&it.name!==pc.name)){ Object.assign(pc,{l:sz.l,w:sz.w,h:sz.h||null,name:it.name||pc.name}); ch=true; } }
@@ -930,7 +948,7 @@ function tkBad(p,b){ const d=tkDef(p), a=tkA(b), w=tkB(b), e=1e-6;
   for(const [x,y,A,B] of d.wells||[]) if(hit(x,y,A,B)) return "sits on a wheel well";
   const H=[b,...tkKids(p,b)].reduce((n,x)=>n+(x.h||0),0); if(H>d.H+e) return `stack is ${fmtFt(H)} tall, the truck fits ${fmtFt(d.H)}`;
   return ""; }
-const fmtFt=f=>{ const t=Math.round(f*12), F=Math.floor(t/12), I=t%12; return I?`${F}′${I}″`:`${F} ft`; };
+const fmtFt=f=>{ const t=Math.round(f*12), F=Math.floor(t/12), I=t%12; return !F?`${I}″`:I?`${F}′${I}″`:`${F} ft`; };
 function tkStats(p){ const d=tkDef(p), B=tkBases(p), area=B.reduce((n,b)=>n+tkA(b)*tkB(b),0), end=B.reduce((m,b)=>Math.max(m,b.x+tkA(b)),0), all=(p.pieces||[]).length, on=(p.pieces||[]).filter(x=>x.placed).length;
   return {pct:Math.round(100*area/(d.L*d.W)),open:Math.max(0,d.L-end),on,all}; }
 const tkOrder=p=>tkBases(p).sort((a,b)=>a.x-b.x||a.y-b.y);
@@ -973,7 +991,7 @@ function vTruckOne(p){
   const warn=tkOrder(p).map((b,i)=>[i+1,b,tkBad(p,b)]).filter(x=>x[2]);
   const acts=sel&&sel.placed?`<div class="tkact"><b>${esc(sel.name)}</b><span class="small muted">${fmtFt(tkA(sel))} × ${fmtFt(tkB(sel))}${sel.h?" · "+fmtFt(sel.h)+" tall":""}${tkKids(p,sel).length?` · stack of ${tkKids(p,sel).length+1}`:""}</span><div class="acts"><button type="button" data-tk="rot">↻ Turn</button><button type="button" data-tk="size">Size</button><button type="button" data-tk="off">Take off truck</button><button type="button" class="g" data-tk="done">Done</button></div>${tkStackable(sel)?`<p class="small muted" style="margin:4px 0 0">Ropaks stack up to 3 high: tap another Ropak in the tray, then tap this one.</p>`:""}</div>`:"";
   const list=vert&&acts?`<div class="tktray fixed">${acts}</div>`:`<div class="tktray${vert?" fixed":""}">${vert&&(p.pieces||[]).filter(x=>!x.placed).length<7&&!q?"":`<input type="search" id="tkq" placeholder="Search the list" value="${esc(tkQ)}" aria-label="Search the packing list">`}<div class="small muted tkh">Not on a truck yet (${tray.length})${tkPick?" · now tap the deck":vert?" · tap one, then tap the deck":" · drag onto the deck, or tap then tap the deck"}</div>
-    <div class="tkchips">${tray.map(chip).join("")||`<span class="small muted">${q?"Nothing matches.":"Everything is loaded."}</span>`}</div>${other?`<div class="small muted">${other} on another truck</div>`:""}<button type="button" class="small" data-tk="extra" style="margin-top:6px">+ Something not on the list</button></div>`;
+    <div class="tkchips">${tray.map(chip).join("")||`<span class="small muted">${q?"Nothing matches.":"Everything is loaded."}</span>`}</div>${other?`<div class="small muted">${other} on another truck</div>`:""}<div class="tkadds"><button type="button" class="small" data-tk="addpl">+ Add to packing list</button><button type="button" class="small" data-tk="extra">+ One-off (not in inventory)</button></div></div>`;
   return `<button class="g" data-tk="back">← All trucks</button><h2>${esc(p.name)}</h2>
   <div class="tkbar"><select id="tktype" aria-label="Truck">${Object.entries(TRUCKS).map(([k,v])=>`<option value="${k}" ${k===p.truck?"selected":""}>${esc(v.n)}</option>`).join("")}</select><span class="small muted">${pk?"Packing list: "+esc(pk.name):"Packing list was deleted"}</span></div>
   <details class="tkcust"${p.truck==="custom"?" open":""}><summary class="small">Space inside: ${fmtFt(d.L)} long × ${fmtFt(d.W)} wide × ${fmtFt(d.H)} high · change</summary><div class="grid3">${fld("tcL","Length (ft)",d.L,"number",'inputmode="decimal" step="0.5"')}${fld("tcW","Width (ft)",d.W,"number",'inputmode="decimal" step="0.5"')}${fld("tcH","Height (ft)",d.H,"number",'inputmode="decimal" step="0.5"')}</div></details>
@@ -983,8 +1001,8 @@ function vTruckOne(p){
   <div class="tkwrap${vert?" vert":""}">${vert?"":list}<div class="tkdeckw">${tkSvg(p,vert,F)}<p class="small muted">To scale: 1 square = 1 ft. Numbers are the loading order, front to back.${d.wells?" Gray boxes are the wheel wells.":""}</p>
   <div class="acts"><button type="button" data-tk="copy">Copy load order</button><button type="button" data-tk="clear">Take everything off</button><button type="button" class="g" data-tk="del">Delete this plan</button></div></div></div>${vert?list:""}`;
 }
-let tkT=null, tkDirty=null;
-async function tkSave(p,quiet){ trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT); if(!quiet) render(); tkT=setTimeout(async()=>{ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
+const tkT={}; let tkDirty=null;
+async function tkSave(p,quiet){ trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(async()=>{ delete tkT[p.id]; try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
 function tkPt(e){ const s=$("#tksvg"); if(!s) return null; const r=s.getBoundingClientRect(), F=+s.dataset.f, vert=!!s.dataset.vert, px=e.clientX-r.left-(+s.dataset.ml), py=e.clientY-r.top-(+s.dataset.mt);
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return null; return vert?{u:py/F,v:px/F}:{u:px/F,v:py/F}; }
 const snap=x=>Math.round(x*2)/2;
@@ -993,9 +1011,20 @@ function tkPlace(p,pc,pt){ const d=tkDef(p), A=tkA(pc), B=tkB(pc);
   if(tgt&&tkStackable(pc)&&tkStackable(tgt)&&!tkKids(p,pc).length){ if(tkKids(p,tgt).length>=2){ toast("Ropaks stack 3 high at most"); return false; } Object.assign(pc,{placed:true,on:tgt.id,x:tgt.x,y:tgt.y,rot:tgt.rot}); return true; }
   const x=Math.min(Math.max(0,snap(pt.u-A/2)),Math.max(0,d.L-A)), y=Math.min(Math.max(0,snap(pt.v-B/2)),Math.max(0,d.W-B)), dx=x-(pc.x||0), dy=y-(pc.y||0);
   const kids=pc.placed?tkKids(p,pc):[]; Object.assign(pc,{placed:true,on:null,x,y}); kids.forEach(k=>{k.x=x;k.y=y;k.rot=pc.rot;}); return true; }
+const inch=f=>f?Math.round(f*12):"";
+function szFields(pre,l,w,h){ return `<div class="grid3">${fld(pre+"l","Length (inches)",inch(l),"number",'inputmode="decimal" min="1" required data-szp="'+pre+'"')}${fld(pre+"w","Width (inches)",inch(w),"number",'inputmode="decimal" min="1" required data-szp="'+pre+'"')}${fld(pre+"h","Height (inches)",inch(h),"number",'inputmode="decimal" data-szp="'+pre+'"')}</div><div class="szpv" id="${pre}pv">${szPv(inch(l),inch(w),inch(h))}</div>`; }
+function szPv(l,w,h){ l=+l; w=+w; h=+h; if(!(l>0||w>0)) return "Type the size in inches. 1 ft = 12 in."; return `= ${l?fmtFt(l/12):"?"} × ${w?fmtFt(w/12):"?"}${h?` × ${fmtFt(h/12)} tall`:""}`; }
+function szWarn(l,w,h,d){ const a=Math.max(l,w), b=Math.min(l,w);
+  if(a<12) return `That's under a foot (${a}″). Sizes are in inches, so ${a} ft would be ${a*12}.`;
+  if(d&&(a>d.L*12||b>d.W*12)) return `That's bigger than this truck (${fmtFt(d.L)} × ${fmtFt(d.W)}). Double-check the inches.`;
+  if(d&&h&&h>d.H*12) return `That's taller than this truck (${fmtFt(d.H)}).`;
+  return ""; }
+// two-tap confirm: returns true when OK to continue
+function szOk(form,msg){ if(!msg){ delete form.dataset.szok; return true; } if(form.dataset.szok===msg) return true; form.dataset.szok=msg; let el=form.querySelector(".szwarn"); if(!el){ el=document.createElement("div"); el.className="szwarn"; (form.querySelector("button[type=submit]").closest(".acts")||form.querySelector("button[type=submit]")).before(el); } el.textContent="⚠️ "+msg+" Tap Save again if it's right."; return false; }
+document.addEventListener("input",e=>{ const pre=e.target.dataset?.szp; if(!pre) return; const v=k=>$("#"+pre+k)?.value; const pv=$("#"+pre+"pv"); if(pv) pv.textContent=szPv(v("l"),v("w"),v("h")); const f=e.target.form; if(f){ delete f.dataset.szok; f.querySelector(".szwarn")?.remove(); } });
 function tkSizeSheet(p,pc){ openSheet(`<div class="shead"><div><p class="muted small" style="margin:0">Size on the truck</p><h2>${esc(pc.name)}</h2></div>${X}</div>
-  <p class="small muted">In feet, as it sits on the truck (the whole group, if it's several things). Height is optional and is used to check stacks and roof height.</p>
-  <form id="tksz"><div class="grid2">${fld("tsl","Length (ft)",pc.l||"","number",'inputmode="decimal" step="0.25" min="0.5" required')}${fld("tsw","Width (ft)",pc.w||"","number",'inputmode="decimal" step="0.25" min="0.5" required')}${fld("tsh","Height (ft)",pc.h||"","number",'inputmode="decimal" step="0.25"')}</div>
+  <p class="small muted">In inches, as it sits on the truck (the whole group, if it's several things). Height is optional and is used to check stacks and roof height.</p>
+  <form id="tksz">${szFields("ts",pc.l,pc.w,pc.h)}
   ${pc.item&&items.get(pc.item)?`<label class="chk"><input type="checkbox" id="tsv" checked> Also save this size on the item for next time</label>`:""}
   <div class="acts"><button class="p" type="submit">Save size</button></div></form>`); $("#tksz").dataset.tkpc=pc.id; }
 document.addEventListener("change",e=>{ if(e.target.id==="tkt"){ const d=TRUCKS[e.target.value]; $("#tkL").value=d.L; $("#tkW").value=d.W; $("#tkH").value=d.H; }
@@ -1004,8 +1033,9 @@ document.addEventListener("change",e=>{ if(e.target.id==="tkt"){ const d=TRUCKS[
   if(/^tc[LWH]$/.test(e.target.id)){ p[e.target.id[2]]=+e.target.value||p[e.target.id[2]]; tkSave(p); } });
 document.addEventListener("input",e=>{ if(e.target.id==="tkq"){ tkQ=e.target.value; const pos=e.target.selectionStart; render(); const i=$("#tkq"); if(i){ i.focus(); try{i.setSelectionRange(pos,pos);}catch(_){} } } });
 document.addEventListener("submit",async e=>{ if(e.target.id!=="tksz") return; e.preventDefault(); const p=trucks.get(curTruck), pc=p&&p.pieces.find(x=>x.id===e.target.dataset.tkpc); if(!pc) return;
-  const l=+$("#tsl").value, w=+$("#tsw").value, h=+$("#tsh").value||null; if(!(l>0&&w>0)) return toast("Enter a length and width");
-  Object.assign(pc,{l:Math.max(l,w),w:Math.min(l,w),h,own:!$("#tsv")?.checked}); if($("#tsv")?.checked){ const it=items.get(pc.item); if(it) await saveItem({...it,dimL:Math.round(pc.l*12),dimW:Math.round(pc.w*12),dimH:h?Math.round(h*12):it.dimH||null},null,{}); }
+  const li=+$("#tsl").value, wi=+$("#tsw").value, hi=+$("#tsh").value||0; if(!(li>0&&wi>0)) return toast("Enter a length and width"); if(!szOk(e.target,szWarn(li,wi,hi,tkDef(p)))) return;
+  const l=li/12, w=wi/12, h=hi?hi/12:null;
+  Object.assign(pc,{l:Math.max(l,w),w:Math.min(l,w),h,own:!$("#tsv")?.checked}); if($("#tsv")?.checked){ const it=items.get(pc.item); if(it) await saveItem({...it,dimL:Math.max(li,wi),dimW:Math.min(li,wi),dimH:hi||it.dimH||null},null,{}); }
   if(!pc.name) pc.name="Extra"; closeSheet(); tkSave(p); });
 document.addEventListener("click",async e=>{
   const tf=e.target.closest("[data-tkfrom]"); if(tf){ curTruck=null; setView("trucks"); const s=$("#tkp"); if(s) s.value=tf.dataset.tkfrom; return; }
@@ -1021,8 +1051,9 @@ document.addEventListener("click",async e=>{
   if(a==="rot"&&sel){ sel.rot=!sel.rot; tkKids(p,sel).forEach(k=>k.rot=sel.rot); const d=tkDef(p); sel.x=Math.min(sel.x,Math.max(0,d.L-tkA(sel))); sel.y=Math.min(sel.y,Math.max(0,d.W-tkB(sel))); tkKids(p,sel).forEach(k=>{k.x=sel.x;k.y=sel.y;}); tkSave(p); return; }
   if(a==="size"&&sel){ tkSizeSheet(p,sel); return; }
   if(a==="off"&&sel){ const kids=tkKids(p,sel); if(kids.length){ const nb=kids[0]; nb.on=null; kids.slice(1).forEach(k=>k.on=nb.id); } sel.placed=false; sel.on=null; tkSel=null; tkSave(p); return; }
-  if(a==="extra"){ const pc={id:rid(),key:"X"+rid(),item:null,name:"",l:0,w:0,h:null,placed:false}; openSheet(`<div class="shead"><h2>Add something</h2>${X}</div><form id="tkx">${fld("txn","What is it?","","",'required placeholder="Generator, tent bag, cooler…"')}<div class="grid2">${fld("txl","Length (ft)","","number",'inputmode="decimal" step="0.25" required')}${fld("txw","Width (ft)","","number",'inputmode="decimal" step="0.25" required')}${fld("txh","Height (ft)","","number",'inputmode="decimal" step="0.25"')}</div><div class="acts"><button class="p" type="submit">Add to tray</button></div></form>`);
-    $("#tkx").onsubmit=ev=>{ ev.preventDefault(); const l=+$("#txl").value, w=+$("#txw").value; if(!$("#txn").value.trim()||!(l>0&&w>0)) return toast("Fill in the name and size"); Object.assign(pc,{name:$("#txn").value.trim(),l:Math.max(l,w),w:Math.min(l,w),h:+$("#txh").value||null}); p.pieces.push(pc); closeSheet(); tkPick=pc.id; tkSave(p); }; return; }
+  if(a==="addpl"){ openSheet(`<div class="shead"><div><p class="muted small" style="margin:0">Add to the packing list</p><h2>${esc(packs.get(p.pack)?.name||"")}</h2></div>${X}</div><form id="tkadd"><label for="tka">What to add, one per line</label><textarea id="tka" rows="3" placeholder="2x cocktail table&#10;Ropak P-0004"></textarea><p class="small muted">It's matched to your inventory the same way as the packing list, and shows up in the tray here.</p><div class="acts"><button class="p" type="submit">Add</button></div></form>`); return; }
+  if(a==="extra"){ const pc={id:rid(),key:"X"+rid(),item:null,name:"",l:0,w:0,h:null,placed:false}; openSheet(`<div class="shead"><h2>Add something</h2>${X}</div><form id="tkx">${fld("txn","What is it?","","",'required placeholder="Generator, tent bag, cooler…"')}${szFields("tx",0,0,0)}<div class="acts"><button class="p" type="submit">Add to tray</button></div></form>`);
+    $("#tkx").onsubmit=ev=>{ ev.preventDefault(); const li=+$("#txl").value, wi=+$("#txw").value, hi=+$("#txh").value||0; if(!$("#txn").value.trim()||!(li>0&&wi>0)) return toast("Fill in the name and size"); if(!szOk(ev.target,szWarn(li,wi,hi,tkDef(p)))) return; const l=li/12, w=wi/12; Object.assign(pc,{name:$("#txn").value.trim(),l:Math.max(l,w),w:Math.min(l,w),h:hi?hi/12:null}); p.pieces.push(pc); closeSheet(); tkPick=pc.id; tkSave(p); }; return; }
   if(a==="copy"){ const d=tkDef(p), t=`${p.name} · ${d.n}\nLoad in this order, front to back:\n`+tkOrder(p).map((b,i)=>`${i+1}. ${b.name}${tkKids(p,b).length?` (+${tkKids(p,b).map(k=>k.name).join(", ")} stacked on top)`:""} · ${fmtFt(b.x)} from the front, ${b.y<0.25?"left side":b.y+tkB(b)>d.W-0.25?"right side":"middle"}`).join("\n");
     try{ await navigator.clipboard.writeText(t); toast("Load order copied"); }catch(_){ toast("Couldn't copy"); } return; }
   if(a==="clear"){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to clear the deck"; return; } p.pieces.forEach(x=>{x.placed=false;x.on=null;}); tkSel=null; tkSave(p); return; }
@@ -1042,6 +1073,9 @@ document.addEventListener("pointerup",e=>{ const d=tkDrag; if(!d) return; $("#tk
     if(!pc){ render(); return; } const s=$("#tksvg"), F=+s.dataset.f, vert=!!s.dataset.vert, sy=window.scrollY-(d.sy0||0), du=(vert?e.clientY-d.y0+sy:e.clientX-d.x0)/F, dv=(vert?e.clientX-d.x0:e.clientY-d.y0+sy)/F;
     tkPlace(p,pc,{u:pc.x+tkA(pc)/2+du,v:pc.y+tkB(pc)/2+dv}); tkSel=pc.on?null:pc.id; tkSave(p); return; }
   if(d.kind==="chip"){ setTimeout(()=>tkDrag=null,0); if(!d.moved) return; const pt=tkPt(e); if(pt&&pc&&pc.l&&tkPlace(p,pc,pt)){ tkPick=null; tkSel=null; tkSave(p); } } });
+document.addEventListener("touchmove",e=>{ if(tkDrag&&tkDrag.kind==="pc") e.preventDefault(); },{passive:false});
+document.addEventListener("pointercancel",()=>{ if(tkDrag){ tkDrag=null; $("#tkghost")?.remove(); render(); } });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState!=="hidden") return; for(const id of Object.keys(tkT)){ clearTimeout(tkT[id]); delete tkT[id]; const p=trucks.get(id); if(p) db.collection("packs").doc(id).set(JSON.parse(JSON.stringify({...p,id:undefined}))).catch(()=>{}); } });
 let tkRz=null; window.addEventListener("resize",()=>{ if(view!=="trucks"||!curTruck) return; clearTimeout(tkRz); tkRz=setTimeout(()=>{ if(!sheet) render(); },200); });
 
 const ORDER=["RCV","MAT","WLD","WOD","CNC","SML","RNT","ARC","BLD","GVY","OUT"];
@@ -1077,17 +1111,18 @@ function vPackOne(p){
   const rentals=found.filter(l=>l.it.kind==="rental"&&num(rOuts(l.it)[p.job])<Math.min(rTot(l.it),Math.max(1,num(l.qty)||1))&&rAvail(l.it)>0);
   const line=l=>`<div class="row pl${l.done?" done":""}"><label class="ck"><input type="checkbox" data-tick="${l.i}" ${l.done?"checked":""} aria-label="Pulled ${esc(l.text)}"></label>
     <div data-open="${l.it?esc(l.it.id):""}"><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.it?l.it.name:l.text)}</div><div class="sub">${l.it&&l.it.name.toLowerCase()!==l.text.toLowerCase()?"From list: "+esc(l.text)+" · ":""}${l.it?badge(l.it):""}</div></div>
-    <div style="text-align:right">${l.it?locHtml(l.it):""}<div><button class="g small" data-repick="${l.i}">Change</button></div></div></div>`;
+    <div style="text-align:right">${l.it?locHtml(l.it):""}<div><button class="g small" data-repick="${l.i}">Change</button><button class="g small" data-rmline="${l.i}">Remove</button></div></div></div>`;
   return `<button class="g" data-act="packs">← All lists</button><h2>${esc(p.name)}</h2><p class="muted">${p.job&&p.job!==p.name?"Job "+esc(p.job)+" · ":""}${done} of ${L.length} pulled${miss.length?` · ${miss.length} not found`:""}</p>
   <div class="acts">${p.canvas?`<a class="btn" href="${esc(p.canvas)}" target="_blank" rel="noopener" style="background:#4a154b;color:#fff">Open Slack canvas ↗</a>`:""}${rentals.length&&p.job?`<button class="p" data-act="packout">Check out ${rentals.length} rental${rentals.length>1?"s":""} to ${esc(p.job)}</button>`:""}<button data-act="packcopy">Copy list with spots</button><button data-tkfrom="${esc(p.id)}">🚚 Plan the trucks</button></div>
   <div class="mapwrap packwrap"><div>${mapSvg(todo)}<p class="small muted">Lit spots still need pulling.</p></div><div>
-  ${miss.length?`<h3>Not found</h3>`+miss.map(l=>`<div class="row pl"><div><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.text)}</div><div class="sub">No matching item yet</div></div><div><button data-repick="${l.i}">Pick item</button></div></div>`).join(""):""}
+  ${miss.length?`<h3>Not found</h3>`+miss.map(l=>`<div class="row pl"><div><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.text)}</div><div class="sub">No matching item yet</div></div><div>${l.text.split(SPLITRE).filter(x=>x.trim()).length>1?`<button class="p small" data-splitline="${l.i}">Split into ${l.text.split(SPLITRE).filter(x=>x.trim()).length} items</button>`:""}<button data-repick="${l.i}">Pick item</button><button class="g small" data-rmline="${l.i}">Remove</button></div></div>`).join(""):""}
+  <form id="pladd" class="pladd"><input id="pli" placeholder="Add items, e.g. 4x cocktail table, 2 stanchions" autocomplete="off" aria-label="Add an item to the list"><button class="p" type="submit">Add</button></form>
   <h3>Walking order</h3>${found.map(line).join("")||`<div class="empty">Nothing matched yet.</div>`}</div></div>
   <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`;
 }
 async function savePack(p){ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); packs.set(p.id,p); render(); return true; }catch(e){ toast("Couldn't save the list"); return false; } }
 async function makePack(){
-  const raw=$("#pt").value.split(/\n/).map(s=>s.trim()).filter(s=>s&&!/^#+\s/.test(s)); if(!raw.length) return toast("Paste the list from the canvas first"); const cv=$("#pc").value.trim(); if(cv&&!/^https:\/\/[\w.-]*slack\.com\//i.test(cv)) return toast("That doesn't look like a Slack link");
+  const raw=$("#pt").value.split(SPLITRE).map(s=>s.trim()).filter(s=>s&&!/^#+\s/.test(s)); if(!raw.length) return toast("Paste the list from the canvas first"); const cv=$("#pc").value.trim(); if(cv&&!/^https:\/\/[\w.-]*slack\.com\//i.test(cv)) return toast("That doesn't look like a Slack link");
   const lines=raw.map(parseLine).filter(l=>l.text).map(l=>{ const c=candidates(l.text,1)[0]; return {...l,item:c?c.id:null,done:false}; });
   const p={id:rid(),name:$("#pn").value.trim()||"Packing list "+new Date().toLocaleDateString(),job:$("#pn").value.trim(),canvas:(v=>/^https:\/\/[\w.-]*slack\.com\//i.test(v)?v:"")($("#pc").value.trim()),lines,createdAt:Date.now(),by:me};
   curPack=p.id; await savePack(p); window.scrollTo(0,0);
@@ -1281,7 +1316,7 @@ function editForm(it){
     return `<div><label>Festivals it's used for</label><div class="chips fchips">${fn.map(f=>`<label class="chk"><input type="checkbox" name="fbf" value="${esc(f)}" ${mine.includes(f)?"checked":""}> ${esc(f)}</label>`).join("")||`<span class="small muted">No festivals yet. Type them below.</span>`}</div>${fld("fbx2","Other festivals (comma between)","","",'placeholder="e.g. ACL, Lolla, SXSW"')}</div>`; })():""}
   ${k==="rental"?fld("fq","How many do you have?",it.qty,"number",'inputmode="numeric" placeholder="1"'):""}
   ${k==="build"?"":fld("flk","Order link (optional)",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://… where to buy more"')}
-  ${["build","box","rental","misc","giveaway"].includes(k)?`<div><label>Size for truck loading (optional, inches)</label><div class="grid3">${fld("fdl","Length",it.dimL,"number",'inputmode="numeric" placeholder="'+(k==="build"?(it.pallet==="4x8"?96:48):k==="box"?48:"")+'"')}${fld("fdw","Width",it.dimW,"number",'inputmode="numeric" placeholder="'+(k==="build"||k==="box"?48:"")+'"')}${fld("fdh","Height",it.dimH,"number",'inputmode="numeric"')}</div><p class="small muted" style="margin:2px 0 8px">${k==="build"?"Leave blank to use the pallet size. ":k==="box"?"Leave blank to use 48 × 48. ":""}Height lets the Trucks screen check stacks and roof clearance.</p></div>`:""}
+  ${["build","box","rental","misc","giveaway"].includes(k)?`<div><label>Size for truck loading (optional, inches)</label><div class="grid3">${fld("fdl","Length (in)",it.dimL,"number",'inputmode="numeric" data-szp="fd" placeholder="'+(k==="build"?(it.pallet==="4x8"?96:48):k==="box"?48:"")+'"')}${fld("fdw","Width (in)",it.dimW,"number",'inputmode="numeric" data-szp="fd" placeholder="'+(k==="build"||k==="box"?48:"")+'"')}${fld("fdh","Height (in)",it.dimH,"number",'inputmode="numeric" data-szp="fd"')}</div><div class="szpv" id="fdpv">${it.dimL||it.dimW||it.dimH?szPv(it.dimL,it.dimW,it.dimH):"1 ft = 12 in"}</div><p class="small muted" style="margin:2px 0 8px">${k==="build"?"Leave blank to use the pallet size. ":k==="box"?"Leave blank to use 48 × 48. ":""}Height lets the Trucks screen check stacks and roof clearance.</p></div>`:""}
   ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
   <label for="fo">Notes</label><textarea id="fo" rows="2">${esc(it.notes||"")}</textarea>
   ${it.id?"":`<label class="chk"><input type="checkbox" id="fpl" checked> Print a QR label after saving</label>`}
@@ -1518,6 +1553,7 @@ document.addEventListener("input", e=>{ const qf=e.target.closest("[data-qbox]")
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
+    if((o.dimL||o.dimW||o.dimH)&&!szOk(f,(()=>{ const a=Math.max(+o.dimL||0,+o.dimW||0); if((o.dimL||o.dimW)&&a<12) return `Length/width under a foot (${a}″). Sizes are in inches, so ${a} ft would be ${a*12}.`; if(o.dimH&&o.dimH<6) return `Height is only ${o.dimH}″. Sizes are in inches.`; if(a>53*12) return `${fmtFt(a/12)} is longer than any truck. Double-check the inches.`; return ""; })())) return;
     if(o.tag){ for(const x of items.values()) if(up(x.tag)===o.tag&&(!prev||x.id!==prev.id)) return toast(o.tag+" is already used by "+x.name); }
     const wantPrint=!prev&&$("#fpl")?.checked;
     const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
