@@ -178,7 +178,7 @@ function nextBin(code){ const p=up(code||"").split("-"); if(p.length!==4) return
 const spotsOf=it=>[spotOf(it),up(it.loc2||"")].filter(Boolean);
 function locHtml(it,big){ const b=boxOf(it); if(!b&&it.loc2) return label(it.loc,big)+`<div class="small muted" style="margin-top:2px">+ ${esc(it.loc2)} (4×8)</div>`; return b?`<span class="boxchip" data-open="${esc(b.id)}">📦 ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
 const TABS = [["limbo","Limbo"],["map","Map"],["builds","Builds"],["clients","Clients"],["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
-const GROUPS=[["storage","Storage",[["limbo","Limbo"],["builds","Builds"],["ropaks","Ropaks"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"]]],["more","More",[["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
+const GROUPS=[["storage","Storage",[["limbo","Limbo"],["builds","Builds"],["ropaks","Ropaks"],["rentals","Rentals"],["giveaways","Giveaways"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["pack","Packing"]]],["more","More",[["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
 const groupOf=v=>GROUPS.find(g=>g[2].some(([k])=>k===v));
 function lastSub(g){ try{ const v=localStorage.getItem("sub-"+g[0]); if(g[2].some(([k])=>k===v)) return v; }catch(_){} return g[2][0][0]; }
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
