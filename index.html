@@ -91,6 +91,7 @@ details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--mut);trans
 .plsug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:8;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0002;max-height:60vh;overflow:auto}
 .plopt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-height:48px}.plopt:last-child{border-bottom:0}.plopt.on,.plopt:hover{background:#e8f3fb}.ploc{font:700 15px "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--mut)}.plfree b{color:var(--acc2)}.tkadds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .tkviews{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}.tkrots{display:flex;gap:6px}.tkrots button{min-width:44px;font-size:18px}.tk3w{overflow-x:auto}.tk3wrap.vert{padding-bottom:180px}.tk3{cursor:pointer}
+.cvr{border-left-width:5px}.cvnew{border-left-color:#1d7a46}.cvchg{border-left-color:#b08800}.cvgone{border-left-color:#c0262d}.cvtag{font-size:11px;font-weight:800;color:#fff;border-radius:99px;padding:1px 7px;vertical-align:2px}.cvnew .cvtag{background:#1d7a46}.cvchg .cvtag{background:#b08800}.cvgone .cvtag{background:#c0262d}
 .tkcust{margin:-4px 0 10px}.tkcust summary{cursor:pointer;padding:4px 0;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tkcust summary::-webkit-details-marker{display:none}.tkedit{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600}.tkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.tkbar select{max-width:100%}
 .tkstats{display:flex;gap:8px;margin-bottom:10px}.tkstats div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mut)}.tkstats b{display:block;font:700 22px "Barlow Condensed",sans-serif;color:var(--ink)}
 .tkwarn{background:#fdecec;border:1px solid var(--bad);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:14px}
@@ -1168,7 +1169,45 @@ function vPack(){
   <div class="acts"><button class="p" data-act="makepack">Find everything</button></div></div>
   ${ps.length?`<h3>Saved lists</h3>`+ps.map(p=>{ const d=p.lines.filter(l=>l.done).length; return `<div class="row" tabindex="0" data-pack="${esc(p.id)}"><div><div class="nm">${esc(p.name)}</div><div class="sub">${p.canvas?"Slack canvas · ":p.job&&p.job!==p.name?"Job "+esc(p.job)+" · ":""}${p.lines.length} lines · ${esc(ago(p.createdAt||0))}</div></div><span class="tag${d===p.lines.length?" in":""}">${d}/${p.lines.length} pulled</span></div>`; }).join(""):""}`;
 }
+/* packing list: Slack canvas tab */
+let packTab="list", packTabFor=null, cvText="", cvRes=null;
+const SLACKRE=/^https:\/\/[\w.-]*slack\.com\//i;
+const cvKey=l=>l.item?"i:"+l.item:"t:"+String(l.text||"").trim().toLowerCase();
+function cvCompare(p,text){ const C=new Map();
+  text.split(SPLITRE).map(x=>x.trim()).filter(x=>x&&!/^#+\s/.test(x)).map(parseLine).filter(l=>l.text).forEach(l=>{ const c=candidates(l.text,1)[0], o={text:l.text,qty:l.qty||1,item:c?c.id:null}, k=cvKey(o); const e=C.get(k); if(e) e.qty+=o.qty; else C.set(k,o); });
+  const Lm=new Map(); p.lines.forEach((l,i)=>{ const k=cvKey(l), e=Lm.get(k); if(e){ e.qty+=num(l.qty)||1; e.idx.push(i); } else Lm.set(k,{qty:num(l.qty)||1,idx:[i],line:l}); });
+  const add=[], upd=[], gone=[]; let same=0;
+  for(const [k,o] of C){ const e=Lm.get(k); if(!e) add.push(o); else if(e.qty!==o.qty) upd.push({k,name:o.item?items.get(o.item)?.name||o.text:o.text,from:e.qty,to:o.qty}); else same++; }
+  for(const [k,e] of Lm) if(!C.has(k)) gone.push({k,name:e.line.item?items.get(e.line.item)?.name||e.line.text:e.line.text,qty:e.qty});
+  return {add,upd,gone,same}; }
+function vPackCanvas(p){ const r=cvRes;
+  const row=(cls,tag,name,sub,btn)=>`<div class="row cvr ${cls}"><div><div class="nm"><span class="cvtag">${tag}</span> ${name}</div><div class="sub">${sub}</div></div>${btn}</div>`;
+  return `<div class="note"><label for="pcv">Slack canvas link</label><div class="pladd" style="margin:0"><input id="pcv" type="text" inputmode="url" autocapitalize="off" autocomplete="off" value="${esc(p.canvas||"")}" placeholder="https://….slack.com/docs/…" style="flex:1;min-width:0"><button class="p" data-cv="save">Save</button></div>
+  <p class="small muted" style="margin:6px 0">In Slack, open the canvas, tap Share → Copy link, and paste it here.</p>${p.canvas?`<a class="btn" href="${esc(p.canvas)}" target="_blank" rel="noopener" style="background:#4a154b;color:#fff;display:flex;justify-content:center">Open Slack canvas ↗</a>`:""}</div>
+  <h3>Check against the canvas</h3><p class="small muted">Open the canvas, copy its list, paste it here and tap Compare. The app can't read Slack by itself, so this is how it checks.</p>
+  <textarea id="cvt" rows="5" placeholder="Paste the canvas list here">${esc(cvText)}</textarea><div class="acts"><button class="p" data-cv="cmp">Compare</button>${r?`<button class="g" data-cv="clr">Clear</button>`:""}</div>
+  ${r?`<h3>What changed</h3>${!r.add.length&&!r.upd.length&&!r.gone.length?`<div class="empty">✓ This list matches the canvas (${r.same} item${r.same===1?"":"s"}).</div>`:""}
+  ${r.add.map((o,i)=>row("cvnew","NEW",`${o.qty>1?o.qty+"× ":""}${esc(o.item?items.get(o.item)?.name||o.text:o.text)}`,o.item?`On the canvas, not on this list${o.item&&items.get(o.item).name.toLowerCase()!==o.text.toLowerCase()?" · from canvas: "+esc(o.text):""}`:"On the canvas, not on this list · no matching item, you can pick one after adding",`<button class="p small" data-cvadd="${i}">Add</button>`)).join("")}
+  ${r.upd.map((o,i)=>row("cvchg","AMOUNT",esc(o.name),`List says ${o.from}, canvas says ${o.to}`,`<button class="small" data-cvupd="${i}">Update to ${o.to}</button>`)).join("")}
+  ${r.gone.map((o,i)=>row("cvgone","GONE",`${o.qty>1?o.qty+"× ":""}${esc(o.name)}`,"On this list, not on the canvas anymore",`<button class="small" data-cvrm="${i}">Remove</button>`)).join("")}
+  ${r.add.length+r.upd.length+r.gone.length>1?`<div class="acts"><button data-cv="all">Apply all ${r.add.length+r.upd.length+r.gone.length} changes</button></div>`:""}${r.same?`<p class="small muted">${r.same} item${r.same===1?"":"s"} already match.</p>`:""}`:""}`; }
+async function cvApply(p,kinds,i){ ensureLineIds(p); const r=cvRes; if(!r) return;
+  const doAdd=o=>p.lines.push({id:rid(),text:o.text,qty:o.qty,item:o.item,done:false});
+  const doUpd=o=>{ const idx=p.lines.map((l,j)=>cvKey(l)===o.k?j:-1).filter(j=>j>=0); if(!idx.length) return; p.lines[idx[0]].qty=o.to; for(const j of idx.slice(1).reverse()) p.lines.splice(j,1); };
+  const doRm=o=>{ for(let j=p.lines.length-1;j>=0;j--) if(cvKey(p.lines[j])===o.k) p.lines.splice(j,1); };
+  if(kinds==="add") doAdd(r.add[i]); else if(kinds==="upd") doUpd(r.upd[i]); else if(kinds==="rm") doRm(r.gone[i]); else { r.upd.forEach(doUpd); r.gone.forEach(doRm); r.add.forEach(doAdd); }
+  await savePack({...p}); cvRes=cvCompare(packs.get(p.id)||p,cvText); render(); }
+document.addEventListener("click",async e=>{ const tb=e.target.closest("[data-packtab]"); if(tb){ packTab=tb.dataset.packtab; packTabFor=curPack; render(); return; }
+  const p=curPack&&packs.get(curPack); if(!p) return; const b=e.target.closest("[data-cv],[data-cvadd],[data-cvupd],[data-cvrm]"); if(!b) return;
+  if(b.dataset.cv==="save"){ const v=$("#pcv").value.trim(); if(v&&!SLACKRE.test(v)) return toast("That doesn't look like a Slack link"); await savePack({...p,canvas:v}); toast(v?"Canvas linked":"Link removed"); return; }
+  if(b.dataset.cv==="cmp"){ cvText=$("#cvt").value; if(!cvText.trim()) return toast("Paste the canvas list first"); cvRes=cvCompare(p,cvText); render(); return; }
+  if(b.dataset.cv==="clr"){ cvText=""; cvRes=null; render(); return; }
+  if(b.dataset.cv==="all") return cvApply(p,"all");
+  if(b.dataset.cvadd!=null) return cvApply(p,"add",+b.dataset.cvadd); if(b.dataset.cvupd!=null) return cvApply(p,"upd",+b.dataset.cvupd); if(b.dataset.cvrm!=null) return cvApply(p,"rm",+b.dataset.cvrm); });
+document.addEventListener("input",e=>{ if(e.target.id==="cvt") cvText=e.target.value; });
 function vPackOne(p){
+  if(packTabFor!==p.id){ packTab="list"; packTabFor=p.id; cvText=""; cvRes=null; }
+  const ptabs=`<div class="chips" style="margin:2px 0 12px"><button class="${packTab==="list"?"on":""}" data-packtab="list">List</button><button class="${packTab==="slack"?"on":""}" data-packtab="slack">💬 Slack canvas${p.canvas?" ✓":""}</button></div>`;
   const L=p.lines.map((l,i)=>({...l,i,it:l.item?items.get(l.item):null}));
   const found=L.filter(l=>l.it).sort((a,b)=>walkKey(spotOf(a.it)).localeCompare(walkKey(spotOf(b.it)))), miss=L.filter(l=>!l.it);
   const todo=found.filter(l=>!l.done).map(l=>spotOf(l.it)).filter(Boolean), done=L.filter(l=>l.done).length;
@@ -1176,13 +1215,13 @@ function vPackOne(p){
   const line=l=>`<div class="row pl${l.done?" done":""}"><label class="ck"><input type="checkbox" data-tick="${l.i}" ${l.done?"checked":""} aria-label="Pulled ${esc(l.text)}"></label>
     <div data-open="${l.it?esc(l.it.id):""}"><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.it?l.it.name:l.text)}</div><div class="sub">${l.it&&l.it.name.toLowerCase()!==l.text.toLowerCase()?"From list: "+esc(l.text)+" · ":""}${l.it?badge(l.it):""}</div></div>
     <div style="text-align:right">${l.it?locHtml(l.it):""}<div><button class="g small" data-repick="${l.i}">Change</button><button class="g small" data-rmline="${l.i}">Remove</button></div></div></div>`;
-  return `<button class="g" data-act="packs">← All lists</button><h2>${esc(p.name)}</h2><p class="muted">${p.job&&p.job!==p.name?"Job "+esc(p.job)+" · ":""}${done} of ${L.length} pulled${miss.length?` · ${miss.length} not found`:""}</p>
+  return `<button class="g" data-act="packs">← All lists</button><h2>${esc(p.name)}</h2><p class="muted">${p.job&&p.job!==p.name?"Job "+esc(p.job)+" · ":""}${done} of ${L.length} pulled${miss.length?` · ${miss.length} not found`:""}</p>${ptabs}${packTab==="slack"?vPackCanvas(p):`
   <div class="acts">${p.canvas?`<a class="btn" href="${esc(p.canvas)}" target="_blank" rel="noopener" style="background:#4a154b;color:#fff">Open Slack canvas ↗</a>`:""}${rentals.length&&p.job?`<button class="p" data-act="packout">Check out ${rentals.length} rental${rentals.length>1?"s":""} to ${esc(p.job)}</button>`:""}<button data-act="packcopy">Copy list with spots</button><button data-tkfrom="${esc(p.id)}">🚚 Plan the trucks</button></div>
   <div class="mapwrap packwrap"><div>${mapSvg(todo)}<p class="small muted">Lit spots still need pulling.</p></div><div>
   ${miss.length?`<h3>Not found</h3>`+miss.map(l=>`<div class="row pl"><div><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.text)}</div><div class="sub">No matching item yet</div></div><div>${l.text.split(SPLITRE).filter(x=>x.trim()).length>1?`<button class="p small" data-splitline="${l.i}">Split into ${l.text.split(SPLITRE).filter(x=>x.trim()).length} items</button>`:""}<button data-repick="${l.i}">Pick item</button><button class="g small" data-rmline="${l.i}">Remove</button></div></div>`).join(""):""}
   <form id="pladd" class="pladd"><div class="plwrap"><input id="pli" placeholder="Add an item: type to search, e.g. 4 stools" autocomplete="off" aria-label="Add an item to the list" role="combobox" aria-expanded="false" aria-controls="plsug"><div id="plsug" class="plsug" role="listbox" hidden></div></div><button class="p" type="submit">Add</button></form>
   <h3>Walking order</h3>${found.map(line).join("")||`<div class="empty">Nothing matched yet.</div>`}</div></div>
-  <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`;
+  <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`}`;
 }
 async function savePack(p){ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); packs.set(p.id,p); render(); return true; }catch(e){ toast("Couldn't save the list"); return false; } }
 async function makePack(){
@@ -1654,7 +1693,7 @@ function start(u){
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
     if(!sheet) render(); if(first){ route(); setTimeout(fillInkLinks,1500); } },
     err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
-  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); if(!tkDrag){ const nt=new Map(all.filter(p=>p.type==="truck").map(p=>[p.id,p])); if(tkDirty&&trucks.has(tkDirty)) nt.set(tkDirty,trucks.get(tkDirty)); trucks=nt; } snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((view==="pack"||view==="giveaways"||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
+  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); if(!tkDrag){ const nt=new Map(all.filter(p=>p.type==="truck").map(p=>[p.id,p])); if(tkDirty&&trucks.has(tkDirty)) nt.set(tkDirty,trucks.get(tkDirty)); trucks=nt; } snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((((view==="pack"||view==="giveaways")&&!document.activeElement?.matches?.("#main input,#main textarea"))||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
 }
 (async()=>{
