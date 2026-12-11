@@ -39,8 +39,10 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weigh
 .tabs{max-width:760px;margin:auto;display:flex;justify-content:safe center;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs a{flex:none;color:var(--skyink);text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
 .tabs a.on{opacity:1;border-color:var(--skyink)}
+.subtabs{max-width:760px;margin:auto;display:flex;gap:8px;justify-content:safe center;overflow-x:auto;padding:8px 12px 10px;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}.subtabs:empty{display:none}
+.subtabs a{flex:none;color:var(--skyink);text-decoration:none;padding:7px 14px;border-radius:99px;background:#ffffff66;font-weight:600;font-size:15px}.subtabs a.on{background:var(--skyink);color:#fff}
 @media(min-width:700px){.tabs{flex-wrap:wrap;max-width:1000px;overflow:visible;justify-content:center}.tabs a{padding:10px 11px 8px}}
-@media(max-width:699px){.tabs{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);justify-content:flex-start}}
+@media(max-width:699px){.tabs{justify-content:space-between;padding:0 4px}.tabs a{padding:12px 6px 10px;font-size:15px}.tabs a .cnt{font-size:11px}}
 main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .search{display:flex;gap:8px;background:var(--bg);padding:6px 0 10px}
 .search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
@@ -55,7 +57,7 @@ main{max-width:760px;margin:auto;padding:16px 16px 80px}
 .big small{font:500 11px Barlow,sans-serif;opacity:.7;padding:4px 0 6px}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
 .tag.out{background:var(--acc);color:#fff;border-color:var(--acc)}.tag.low,.tag.rep{background:var(--bad);color:#fff;border-color:var(--bad)}.tag.in{color:var(--ok)}
-.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.lim{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.lim .row{flex:1;margin:0}.lim>button{flex:none;padding:0 14px}#tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;text-align:center}.rtl{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.rtl input{width:96px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:48px}details.past{margin:8px 0}details.past summary{cursor:pointer;padding:6px 0}.photo{margin:8px 0 12px}.photo button{min-height:44px}.ph-img{margin-bottom:8px}.ph-img img{width:100%;max-height:340px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;display:block}.zoomv{position:fixed;inset:0;z-index:50;background:#000d;display:flex;align-items:center;justify-content:center;padding:12px}.zoomv img{max-width:100%;max-height:100%;border-radius:8px}.qrow{display:flex;gap:6px;margin-top:4px}.qrow #qn{flex:1;min-width:0}.qrow #qq{width:96px;flex:none}.qrow button{flex:none;padding:0 18px}.sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}@media(min-width:700px){.sumgrid{grid-template-columns:repeat(4,1fr)}}.sumc{display:block;text-align:left;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);min-height:96px;font-weight:400}.sumc.alert{border-color:var(--bad);box-shadow:inset 4px 0 0 var(--bad)}.sc-h{display:flex;align-items:center;gap:6px;margin-bottom:6px}.sc-h b{flex:1;font-size:16px}.sc-i{font-size:18px}.sc-n{font:700 22px "Barlow Condensed",sans-serif}.sc-l{font-size:13px;color:var(--mut);line-height:1.35}.sc-l .bad{color:var(--bad);font-weight:600}.ccard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}.cch{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.repbox{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}.repbox>div:first-child{display:flex;flex-direction:column}.qty.bad{color:var(--bad)}.stat.bad b{color:var(--bad)}.badh{color:var(--bad)}.rstep{display:flex;align-items:center;gap:10px}.lim{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}.lim .row{flex:1;margin:0}.lim>button{flex:none;padding:0 14px}#tabs .cnt,#subtabs .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;line-height:18px;text-align:center}.rtl{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.rtl input{width:96px;text-align:center;font:700 22px "Barlow Condensed",sans-serif;min-height:48px}details.past{margin:8px 0}details.past summary{cursor:pointer;padding:6px 0}.photo{margin:8px 0 12px}.photo button{min-height:44px}.ph-img{margin-bottom:8px}.ph-img img{width:100%;max-height:340px;object-fit:cover;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;display:block}.zoomv{position:fixed;inset:0;z-index:50;background:#000d;display:flex;align-items:center;justify-content:center;padding:12px}.zoomv img{max-width:100%;max-height:100%;border-radius:8px}.qrow{display:flex;gap:6px;margin-top:4px}.qrow #qn{flex:1;min-width:0}.qrow #qq{width:96px;flex:none}.qrow button{flex:none;padding:0 18px}.sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}@media(min-width:700px){.sumgrid{grid-template-columns:repeat(4,1fr)}}.sumc{display:block;text-align:left;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);min-height:96px;font-weight:400}.sumc.alert{border-color:var(--bad);box-shadow:inset 4px 0 0 var(--bad)}.sc-h{display:flex;align-items:center;gap:6px;margin-bottom:6px}.sc-h b{flex:1;font-size:16px}.sc-i{font-size:18px}.sc-n{font:700 22px "Barlow Condensed",sans-serif}.sc-l{font-size:13px;color:var(--mut);line-height:1.35}.sc-l .bad{color:var(--bad);font-weight:600}.ccard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}.cch{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:12px 0}.cst{background:var(--bg);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.cst b{font-size:24px;line-height:1.1}.cst span{font-size:12px;color:var(--muted)}
 .ccard details summary{cursor:pointer;padding:4px 0;font-weight:600}
 .mpv{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:center;justify-content:center;padding:10px}
@@ -121,14 +123,14 @@ h3.sm{font-size:18px;margin:14px 0 6px}details{margin-top:18px}summary{cursor:po
 a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;text-decoration:none;flex:1 1 140px}a.btn.p{background:var(--acc);color:#fff}
 @media(max-width:420px){.step button{min-width:40px;padding:0 6px}.step .qv span{font-size:12px}}
 @media(max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}.bar h1{padding:0 70px}h2{font-size:28px}}
-#cmds{display:grid;grid-template-columns:1fr 1fr;max-width:600px}#cmds:empty{display:none}#cmds button{max-width:none}#cmds .wtf{grid-column:1/-1;background:var(--skyink);color:#fff}
+#cmds{display:grid;grid-template-columns:1fr 1fr;max-width:600px}#cmds .mapcmd{grid-column:1/-1}@media(min-width:700px){#cmds{grid-template-columns:1fr 1fr 1fr;max-width:820px}#cmds .mapcmd{grid-column:auto}}#cmds:empty{display:none}#cmds button{max-width:none}#cmds .wtf{grid-column:1/-1;background:var(--skyink);color:#fff}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="bar"><h1>AvecMode Inventory</h1><button id="who" class="hb" hidden></button></div>
   <div class="cmds" id="cmds"></div>
-  <nav class="tabs" id="tabs"></nav>
+  <nav class="tabs" id="tabs"></nav><nav class="subtabs" id="subtabs"></nav>
 </header>
 <main id="main"><p class="muted">Loading inventory…</p></main>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
@@ -176,6 +178,9 @@ function nextBin(code){ const p=up(code||"").split("-"); if(p.length!==4) return
 const spotsOf=it=>[spotOf(it),up(it.loc2||"")].filter(Boolean);
 function locHtml(it,big){ const b=boxOf(it); if(!b&&it.loc2) return label(it.loc,big)+`<div class="small muted" style="margin-top:2px">+ ${esc(it.loc2)} (4×8)</div>`; return b?`<span class="boxchip" data-open="${esc(b.id)}">📦 ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
 const TABS = [["limbo","Limbo"],["map","Map"],["builds","Builds"],["clients","Clients"],["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
+const GROUPS=[["storage","Storage",[["limbo","Limbo"],["builds","Builds"],["ropaks","Ropaks"],["clients","Clients"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"]]],["log","Activity",[["log","Activity"]]],["more","More",[["guide","Guide"],["setup","Setup"]]]];
+const groupOf=v=>GROUPS.find(g=>g[2].some(([k])=>k===v));
+function lastSub(g){ try{ const v=localStorage.getItem("sub-"+g[0]); if(g[2].some(([k])=>k===v)) return v; }catch(_){} return g[2][0][0]; }
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
 const ADDR = /^[A-Z]{3}(-[A-Z0-9]{1,3}){0,4}$/, TAG = /^[A-Z]{1,3}-\d{3,6}$/;
 let db=null, sb=null, me="", names={}, items=new Map(), logs=[], loaded=false;
@@ -302,12 +307,15 @@ async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(
 /* ---------- views ---------- */
 function setView(v){ view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){
-  $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button>`;
-  const nl=[...items.values()].filter(noHome).length; $("#tabs").innerHTML=TABS.map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${k==="limbo"&&nl?` <span class="cnt">${nl}</span>`:""}${k==="vinyl"&&vLowN()?` <span class="cnt">${vLowN()}</span>`:""}${k==="materials"&&mLowN()?` <span class="cnt">${mLowN()}</span>`:""}${k==="p3d"&&p3LowN()?` <span class="cnt">${p3LowN()}</span>`:""}</a>`).join("");
-  setTimeout(()=>$("#tabs a.on")?.scrollIntoView({block:"nearest",inline:"center"}),0);
+  $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button><button data-tab="map" class="mapcmd${view==="map"?" on":""}">🗺️ Map</button>`;
+  const nl=[...items.values()].filter(noHome).length, badge={limbo:nl,vinyl:vLowN(),materials:mLowN(),p3d:p3LowN()}, cnt=n=>n?` <span class="cnt">${n}</span>`:"", cg=groupOf(view);
+  if(cg) try{ localStorage.setItem("sub-"+cg[0],view); }catch(_){}
+  $("#tabs").innerHTML=GROUPS.map(g=>`<a href="#" data-tab="${lastSub(g)}" class="${cg===g?"on":""}">${g[1]}${cnt(g[2].reduce((n,[k])=>n+(badge[k]||0),0))}</a>`).join("");
+  $("#subtabs").innerHTML=cg&&cg[2].length>1?cg[2].map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${cnt(badge[k])}</a>`).join(""):"";
+  setTimeout(()=>$("#subtabs a.on")?.scrollIntoView({block:"nearest",inline:"center"}),0);
   const m=$("#main");
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
-  m.innerHTML = ({clients:vClients,builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
+  m.innerHTML = ({ropaks:vRopaks,clients:vClients,builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
   if(view==="setup"){ previewLabels(); if($("#lfmt")) $("#lfmt").value=lfmt(); }
 }
@@ -567,6 +575,17 @@ function vP3d(){
   ${sec("sup","Printer supplies","nozzles, build plates, glue",sup,(sup.filter(hit).map(supRow).join("")||`<div class="empty">${sup.length?"Nothing matches.":"None yet. Add nozzles, build plates, glue sticks and the like."}</div>`)+`<div class="acts"><button class="p" data-act="newsup3">+ Add a supply</button></div>`,sup.filter(i=>i.need).length)}`;
 }
 let bQ="", bClient="", bFest="";
+let rQ="";
+function vRopaks(){
+  const A=[...items.values()].filter(i=>i.kind==="box").sort((a,b)=>String(a.tag).localeCompare(String(b.tag))), q=rQ.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
+  const L=A.filter(b=>!q||words.every(w=>(hay(b)+" "+contents(b).map(hay).join(" ")).includes(w)));
+  const g={}; L.forEach(b=>(g[b.client||"No client"] ||= []).push(b));
+  const brow=b=>{ const c=contents(b); return `<div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">📦 ${esc(b.tag||"")}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}</div><div class="sub">${[b.loc?"At "+b.loc:"No spot (Limbo)",c.length?c.length+" item"+(c.length>1?"s":"")+" inside":"Empty"].map(esc).join(" · ")}</div>${c.length?`<div class="small muted" style="margin-top:2px">${esc(c.slice(0,4).map(i=>i.name).join(", ")+(c.length>4?"…":""))}</div>`:""}</div></div>`; };
+  return `<h2>Ropaks</h2><p class="muted">Every Ropak, who it belongs to, where it is and what's inside. Search finds a Ropak by anything packed in it.</p>
+  <input id="rq" type="search" placeholder="Search Ropaks or what's inside, e.g. extension cord" value="${esc(rQ)}" style="margin:10px 0">
+  <div class="acts"><button class="p" data-act="newropak">+ New Ropak</button></div>
+  ${Object.keys(g).sort((a,b)=>(a==="No client")-(b==="No client")||a.localeCompare(b)).map(c=>`<h3>${esc(c)} <span class="muted small">${g[c].length}</span></h3>${g[c].map(brow).join("")}`).join("")||`<div class="empty">${A.length?"No Ropaks match.":"No Ropaks yet. Tap New Ropak."}</div>`}`;
+}
 function clientData(){
   const C={}; const get=c=>C[c] ||= {builds:[],boxes:[],gives:[]};
   for(const i of items.values()){ if(i.kind==="build") get(i.client||"").builds.push(i); else if(i.kind==="box") get(i.client||"").boxes.push(i); else if(i.kind==="giveaway"&&i.client) get(i.client).gives.push(i); }
@@ -1216,7 +1235,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("[data-mappick
   if(a==="newsupply") return supForm();
   if(a==="newconsum") return supForm(null,"consum");
   if(a==="newfil") return filForm();
-  if(a==="newbuild") return editForm({kind:"build"});
+  if(a==="newbuild") return editForm({kind:"build"}); if(a==="newropak") return editForm({kind:"box"});
   if(a==="newp3") return p3Form();
   if(a==="newsup3") return supForm(null,"sup3d");
   if(a==="newscrew") return screwForm();
@@ -1261,7 +1280,7 @@ document.addEventListener("change", async e=>{ if(e.target.id==="r2"){ $("#r2n")
     toast(`Restoring ${miss.length} missing items…`); let n=0; for(const i of miss){ const {id,...rest}=i; try{ await db.collection("items").doc(id).set(JSON.parse(JSON.stringify(rest))); items.set(id,{...i}); n++; }catch(_){} }
     for(const pk of (d.packs||[])){ if(pk&&pk.id&&!packs.has(pk.id)&&!fests.has(pk.id)){ const {id,...rest}=pk; try{ await db.collection("packs").doc(id).set(JSON.parse(JSON.stringify(rest))); }catch(_){} } }
     render(); return toast(`Restored ${n} items. Items already in the app were left as they are.`); } if(e.target.id==="fbx"){ const v=e.target.value, fl=$("#fl"); fl.value=v; $("[data-limbo]")?.classList.toggle("on",!v); $("#spv").innerHTML=v?"📦 "+esc(v):""; document.querySelectorAll(".spot select:not(#fbx)").forEach(x=>x.value=""); return; } if(e.target.id==="lfmt"){ localStorage.setItem("lfmt",e.target.value); toast("Label printer saved on this device"); return; } if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
-document.addEventListener("input", e=>{ if(e.target.id==="bq"){ bQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#bq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="p3q"){ p3Q=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#p3q"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="mq"){ matQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#mq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
+document.addEventListener("input", e=>{ if(e.target.id==="rq"){ rQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#rq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bq"){ bQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#bq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="p3q"){ p3Q=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#p3q"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="mq"){ matQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#mq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
