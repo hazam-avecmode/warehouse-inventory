@@ -582,12 +582,14 @@ function vP3d(){
   ${sec("sup","Printer supplies","nozzles, build plates, glue",sup,(sup.filter(hit).map(supRow).join("")||`<div class="empty">${sup.length?"Nothing matches.":"None yet. Add nozzles, build plates, glue sticks and the like."}</div>`)+`<div class="acts"><button class="p" data-act="newsup3">+ Add a supply</button></div>`,sup.filter(i=>i.need).length)}`;
 }
 let bQ="", bClient="", bFest="";
-let rQ="";
+let rQ="", rQOpen="";
 function vRopaks(){
   const A=[...items.values()].filter(i=>i.kind==="box").sort((a,b)=>String(a.tag).localeCompare(String(b.tag))), q=rQ.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
   const L=A.filter(b=>!q||words.every(w=>(hay(b)+" "+contents(b).map(hay).join(" ")).includes(w)));
   const g={}; L.forEach(b=>(g[b.client||"No client"] ||= []).push(b));
-  const brow=b=>{ const c=contents(b); return `<div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">📦 ${esc(b.tag||"")}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}</div><div class="sub">${[b.loc?"At "+b.loc:"No spot (Limbo)",c.length?c.length+" item"+(c.length>1?"s":"")+" inside":"Empty"].map(esc).join(" · ")}</div>${c.length?`<div class="small muted" style="margin-top:2px">${esc(c.slice(0,4).map(i=>i.name).join(", ")+(c.length>4?"…":""))}</div>`:""}</div></div>`; };
+  const qn=x=>x.name+(x.qty>1?" ×"+x.qty:"");
+  const brow=b=>{ const c=contents(b), open=rQOpen===b.id; return `<div class="gv"><div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">📦 ${esc(b.tag||"")}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}</div><div class="sub">${[b.loc?"At "+b.loc:"No spot (Limbo)",c.length?c.length+" item"+(c.length>1?"s":"")+" inside":"Empty"].map(esc).join(" · ")}</div>${c.length?`<div class="small muted" style="margin-top:2px">${esc(c.slice(0,5).map(qn).join(", ")+(c.length>5?"…":""))}</div>`:""}</div></div>
+    ${open?`<form class="quick" data-qbox="${esc(b.id)}" data-qlist="1" style="padding:8px 12px 12px"><div class="qrow"><input name="qn" placeholder="What is it?" autocomplete="off" enterkeyhint="next"><input name="qq" type="number" inputmode="numeric" min="1" placeholder="How many" aria-label="How many"><button class="p" type="submit">Add</button></div><button type="button" class="g small" data-rqopen="">Done</button></form>`:`<div class="vact" style="padding:6px 12px"><span></span><button type="button" class="small" data-rqopen="${esc(b.id)}">+ Quick add</button></div>`}</div>`; };
   return `<h2>Ropaks</h2><p class="muted">Every Ropak, who it belongs to, where it is and what's inside. Search finds a Ropak by anything packed in it.</p>
   <input id="rq" type="search" placeholder="Search Ropaks or what's inside, e.g. extension cord" value="${esc(rQ)}" style="margin:10px 0">
   <div class="acts"><button class="p" data-act="newropak">+ New Ropak</button></div>
@@ -1182,6 +1184,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   const rl=e.target.closest("[data-roll]"); if(rl) return rollPick(rl.dataset.vid,+rl.dataset.roll);
   const va=e.target.closest("[data-vadd]"); if(va) return addRoll(va.dataset.vadd);
   const cs=e.target.closest("[data-csum]"); if(cs){ const c=cs.dataset.csum, txt=clientSummary(c,clientData()[c]); try{ await navigator.clipboard.writeText(txt); toast("Summary copied"); }catch(_){ openSheet(`<div class="shead"><h2>Summary</h2>${X}</div><textarea rows="12" style="width:100%">${esc(txt)}</textarea>`); } return; }
+  const rqo=e.target.closest("[data-rqopen]"); if(rqo){ rQOpen=rqo.dataset.rqopen; render(); if(rQOpen) setTimeout(()=>document.querySelector(`[data-qlist][data-qbox="${rQOpen}"] [name=qn]`)?.focus(),50); return; }
   const bc=e.target.closest("[data-bclient]"); if(bc){ bClient=bc.dataset.bclient; render(); return; }
   const bf=e.target.closest("[data-bfest]"); if(bf){ bFest=bf.dataset.bfest; render(); return; }
   const p3s=e.target.closest("[data-p3sec]"); if(p3s){ const k=p3s.dataset.p3sec, was=p3s.parentElement.classList.contains("open"); p3Open[k]=!was; if(was&&p3Q.trim()) p3Q=""; render(); return; }
@@ -1289,9 +1292,9 @@ document.addEventListener("keydown", e=>{
 });
 document.addEventListener("change", e=>{ if(e.target.dataset&&e.target.dataset.qin) return setQty(e.target.dataset.qin,e.target.value); if(e.target.dataset&&e.target.dataset.spotpart) syncSpot(); });
 document.addEventListener("submit", async e=>{ const f=e.target.closest("[data-qbox]"); if(!f) return; e.preventDefault();
-  const bx=items.get(f.dataset.qbox), name=$("#qn").value.trim(), q=$("#qq").value.trim(); if(!name) return toast("Type what it is");
+  const bx=items.get(f.dataset.qbox), name=f.querySelector("[name=qn],#qn").value.trim(), q=f.querySelector("[name=qq],#qq").value.trim(), inList=f.hasAttribute("data-qlist"); if(!name) return toast("Type what it is");
   const it={id:rid(),kind:"misc",name,loc:bx.tag,keywords:"",notes:""}; if(q) it.qty=Math.max(1,Math.floor(num(q))), it.unit="";
-  f.querySelector("button").disabled=true; if(await saveItem(it,"add",{to:bx.tag})){ toast(`Added ${name} to ${bx.tag}`); openItem(bx.id); setTimeout(()=>$("#qn")?.focus(),50); } else f.querySelector("button").disabled=false; }, true);
+  f.querySelector("button").disabled=true; if(await saveItem(it,"add",{to:bx.tag})){ toast(`Added ${q?Math.max(1,Math.floor(num(q)))+" × ":""}${name} to ${bx.tag}`); if(inList){ rQOpen=bx.id; render(); setTimeout(()=>document.querySelector(`[data-qlist][data-qbox="${bx.id}"] [name=qn]`)?.focus(),50); } else { openItem(bx.id); setTimeout(()=>$("#qn")?.focus(),50); } } else f.querySelector("button").disabled=false; }, true);
 document.addEventListener("change", async e=>{ if(e.target.id==="r2"){ $("#r2n").textContent=e.target.files[0]?"✓ photo added":""; return; } if(e.target.id==="rstf"&&e.target.files[0]){ let d; try{ d=JSON.parse(await e.target.files[0].text()); }catch(_){ return toast("That file isn't a backup"); }
     if(!d||d.app!=="avecmode-inventory"||!Array.isArray(d.items)) return toast("That file isn't an AvecMode backup");
     const miss=d.items.filter(i=>i&&i.id&&!items.has(i.id)); if(!miss.length) return toast("Everything in that backup is already here");
