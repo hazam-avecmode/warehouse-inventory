@@ -87,7 +87,9 @@ details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--mut);trans
 .ulegend button i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--uc);margin-right:6px}.ulegend button.on[data-logwho]:not([data-logwho=""]){background:var(--uc);border-color:var(--uc);color:#fff}.ulegend button.on i{background:#fff}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid3 label{font-size:13px}
 .szpv{font-size:13px;color:var(--acc2);margin:2px 0 8px;font-weight:600}.szwarn{background:#fff4d6;border:1px solid #e0b43c;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:14px}
-.pladd{display:flex;gap:8px;margin:12px 0}.pladd input{flex:1;min-width:0}.tkadds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pladd{display:flex;gap:8px;margin:12px 0;align-items:flex-start}.plwrap{position:relative;flex:1;min-width:0}.plwrap input{width:100%}
+.plsug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:8;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0002;max-height:60vh;overflow:auto}
+.plopt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-height:48px}.plopt:last-child{border-bottom:0}.plopt.on,.plopt:hover{background:#e8f3fb}.ploc{font:700 15px "Barlow Condensed",sans-serif;white-space:nowrap;color:var(--mut)}.plfree b{color:var(--acc2)}.tkadds{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .tkviews{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}.tkrots{display:flex;gap:6px}.tkrots button{min-width:44px;font-size:18px}.tk3w{overflow-x:auto}.tk3wrap.vert{padding-bottom:180px}.tk3{cursor:pointer}
 .tkcust{margin:-4px 0 10px}.tkcust summary{cursor:pointer;color:var(--mut);padding:4px 0}.tkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.tkbar select{max-width:100%}
 .tkstats{display:flex;gap:8px;margin-bottom:10px}.tkstats div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:13px;color:var(--mut)}.tkstats b{display:block;font:700 22px "Barlow Condensed",sans-serif;color:var(--ink)}
@@ -655,13 +657,30 @@ function vClients(){
   ${names.length?names.map(card).join(""):`<div class="empty">No builds or Ropaks yet.</div>`}`;
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-logwho]"); if(b){ logWho=b.dataset.logwho; render(); } });
-document.addEventListener("submit",async e=>{ if(e.target.id==="pladd"){ e.preventDefault(); const pk=packs.get(curPack), v=$("#pli").value; if(!pk||!v.trim()) return; if(await addLines(pk,v)){ toast("Added. Any truck plan for this list gets it too."); setTimeout(()=>$("#pli")?.focus(),0); } }
+document.addEventListener("submit",async e=>{ if(e.target.id==="pladd"){ e.preventDefault(); const sg=$("#plsug"); if(sg&&!sg.hidden){ const o=sg.querySelectorAll(".plopt")[plIdx]; if(o) return plPick(o.dataset.pladd); } const pk=packs.get(curPack), v=$("#pli").value; if(!pk||!v.trim()) return; if(await addLines(pk,v)){ toast("Added. Any truck plan for this list gets it too."); setTimeout(()=>$("#pli")?.focus(),0); } }
   if(e.target.id==="tkadd"){ e.preventDefault(); const p=trucks.get(curTruck), pk=p&&packs.get(p.pack), v=$("#tka").value; if(!pk) return toast("This plan's packing list was deleted"); if(!v.trim()) return; closeSheet(); if(await addLines(pk,v)) toast("Added to the packing list and the tray"); } });
 document.addEventListener("click",async e=>{ const sp=e.target.closest("[data-splitline]"); if(sp){ e.stopPropagation(); const pk=packs.get(curPack); if(!pk) return; ensureLineIds(pk); const i=+sp.dataset.splitline, l=pk.lines[i];
     const parts=l.text.split(SPLITRE).map(x=>x.trim()).filter(Boolean).map(parseLine).filter(x=>x.text).map(x=>{ const c=candidates(x.text,1)[0]; return {...x,id:rid(),item:c?c.id:null,done:false}; });
     pk.lines.splice(i,1,...parts); await savePack({...pk}); const m=parts.filter(x=>x.item).length; toast(`Split into ${parts.length}. ${m} matched${m<parts.length?", tap Pick item on the rest":""}.`); return; }
   const b=e.target.closest("[data-rmline]"); if(!b) return; e.stopPropagation(); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again"; return; }
   const pk=packs.get(curPack); if(!pk) return; ensureLineIds(pk); pk.lines.splice(+b.dataset.rmline,1); await savePack({...pk}); toast("Removed. It comes off any truck plan too."); },true);
+// packing list: live dropdown of matching items
+let plIdx=0;
+function plQuery(v){ const m=v.trim().match(/^(\d+)\s*[x×]?\s+(.+)$/i)||v.trim().match(/^(.+?)\s*[x×]\s*(\d+)$/i); if(!m) return {qty:1,q:v.trim()}; return /^\d+$/.test(m[1])?{qty:+m[1],q:m[2]}:{qty:+m[2],q:m[1]}; }
+function plMatches(q){ const t=q.toLowerCase(), ws=t.split(/\s+/).filter(Boolean); if(!ws.length) return []; const T=up(q);
+  return [...items.values()].filter(it=>!["vinyl","psheet","ink","supply","consum","screw","filament","print3d","sup3d"].includes(it.kind)).map(it=>{ const h=hay(it); if(!ws.every(w=>h.includes(w)||h.includes(stem(w)))) return null; let sc=0; if(up(it.tag)===T) sc+=100; if(it.name.toLowerCase()===t) sc+=50; if(it.name.toLowerCase().startsWith(t)) sc+=20; return [sc,it]; })
+    .filter(Boolean).sort((a,b)=>b[0]-a[0]||a[1].name.localeCompare(b[1].name)).slice(0,8).map(x=>x[1]); }
+function plShow(){ const i=$("#pli"), box=$("#plsug"); if(!i||!box) return; const {qty,q}=plQuery(i.value); if(i.value.includes(",")||!q){ box.hidden=true; i.setAttribute("aria-expanded","false"); return; }
+  const M=plMatches(q); plIdx=Math.min(plIdx,M.length); box.innerHTML=M.map((it,k)=>`<div class="plopt${k===plIdx?" on":""}" role="option" data-pladd="${esc(it.id)}"><div><b>${qty>1?qty+"× ":""}${esc(it.name)}</b><div class="small muted">${esc(KINDS[it.kind]||"")}${it.tag?" · "+esc(it.tag):""}${it.client?" · "+esc(it.client):""}</div></div><div class="ploc">${spotOf(it)?esc(spotOf(it)):"no spot"}</div></div>`).join("")+`<div class="plopt plfree${plIdx===M.length?" on":""}" role="option" data-pladd=""><div><b>+ Add "${esc(i.value.trim())}" as typed</b><div class="small muted">${M.length?"Not one of these? It'll be matched later, or tap Pick item.":"No item matches. Add it as text and pick an item later."}</div></div></div>`;
+  box.hidden=false; i.setAttribute("aria-expanded","true"); }
+async function plPick(id){ const pk=packs.get(curPack), i=$("#pli"); if(!pk||!i) return; const {qty,q}=plQuery(i.value); ensureLineIds(pk);
+  if(id){ const it=items.get(id); pk.lines.push({id:rid(),text:it.name,qty,item:id,done:false}); } else pk.lines.push({id:rid(),text:q,qty,item:null,done:false});
+  i.value=""; plIdx=0; await savePack({...pk}); toast("Added"); setTimeout(()=>$("#pli")?.focus(),0); }
+document.addEventListener("input",e=>{ if(e.target.id==="pli"){ plIdx=0; plShow(); } });
+document.addEventListener("keydown",e=>{ if(e.target.id!=="pli") return; const box=$("#plsug"); if(!box||box.hidden) return; const n=box.querySelectorAll(".plopt").length;
+  if(e.key==="ArrowDown"){ e.preventDefault(); plIdx=(plIdx+1)%n; plShow(); } else if(e.key==="ArrowUp"){ e.preventDefault(); plIdx=(plIdx-1+n)%n; plShow(); } else if(e.key==="Escape"){ box.hidden=true; }
+  else if(e.key==="Enter"){ e.preventDefault(); const o=box.querySelectorAll(".plopt")[plIdx]; if(o) plPick(o.dataset.pladd); } });
+document.addEventListener("pointerdown",e=>{ const o=e.target.closest("[data-pladd]"); if(o){ e.preventDefault(); plPick(o.dataset.pladd); return; } if(!e.target.closest(".plwrap")){ const b=$("#plsug"); if(b) b.hidden=true; } });
 /* ---------- snacks: shopping list for the runner ---------- */
 const snD={n:"",q:"",l:"",t:""};
 const snLink=u=>{ u=(u||"").trim(); return !u?"":/^https?:\/\//i.test(u)?u:"https://"+u; };
@@ -1161,7 +1180,7 @@ function vPackOne(p){
   <div class="acts">${p.canvas?`<a class="btn" href="${esc(p.canvas)}" target="_blank" rel="noopener" style="background:#4a154b;color:#fff">Open Slack canvas ↗</a>`:""}${rentals.length&&p.job?`<button class="p" data-act="packout">Check out ${rentals.length} rental${rentals.length>1?"s":""} to ${esc(p.job)}</button>`:""}<button data-act="packcopy">Copy list with spots</button><button data-tkfrom="${esc(p.id)}">🚚 Plan the trucks</button></div>
   <div class="mapwrap packwrap"><div>${mapSvg(todo)}<p class="small muted">Lit spots still need pulling.</p></div><div>
   ${miss.length?`<h3>Not found</h3>`+miss.map(l=>`<div class="row pl"><div><div class="nm">${l.qty>1?`<b>${esc(l.qty)}×</b> `:""}${esc(l.text)}</div><div class="sub">No matching item yet</div></div><div>${l.text.split(SPLITRE).filter(x=>x.trim()).length>1?`<button class="p small" data-splitline="${l.i}">Split into ${l.text.split(SPLITRE).filter(x=>x.trim()).length} items</button>`:""}<button data-repick="${l.i}">Pick item</button><button class="g small" data-rmline="${l.i}">Remove</button></div></div>`).join(""):""}
-  <form id="pladd" class="pladd"><input id="pli" placeholder="Add items, e.g. 4x cocktail table, 2 stanchions" autocomplete="off" aria-label="Add an item to the list"><button class="p" type="submit">Add</button></form>
+  <form id="pladd" class="pladd"><div class="plwrap"><input id="pli" placeholder="Add an item: type to search, e.g. 4 stools" autocomplete="off" aria-label="Add an item to the list" role="combobox" aria-expanded="false" aria-controls="plsug"><div id="plsug" class="plsug" role="listbox" hidden></div></div><button class="p" type="submit">Add</button></form>
   <h3>Walking order</h3>${found.map(line).join("")||`<div class="empty">Nothing matched yet.</div>`}</div></div>
   <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`;
 }
