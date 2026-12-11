@@ -188,7 +188,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 {
 const APP_URL = location.origin + location.pathname.replace(/index\.html$/,"");
 const ZONES = {WLD:["Weld world","#d62828"],WOD:["Wood world","#8a5a2b"],CNC:["CNC world","#6a4c93"],MAT:["Raw materials","#6b7280"],BLD:["Build floor","#1d6fd8"],SML:["Small parts","#0f8b8d"],RNT:["Rentals","#f26419"],ARC:["Long-term storage","#475569"],RCV:["Receiving","#2a9d55"],OUT:["Load-out","#c99700"],GVY:["Giveaways","#d63384"]};
-const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Build",part:"Small parts",box:"Ropak",misc:"Other",vinyl:"Vinyl",psheet:"Print sheet",ink:"Ink",supply:"Essential",filament:"Filament",print3d:"3D print",sup3d:"3D printer supply",consum:"Shop consumable",screw:"Screws"};
+const KINDS = {rental:"Rental",material:"Material",giveaway:"Giveaway",build:"Build",part:"Small parts",box:"Ropak",pallet:"Pallet",misc:"Other",vinyl:"Vinyl",psheet:"Print sheet",ink:"Ink",supply:"Essential",filament:"Filament",print3d:"3D print",sup3d:"3D printer supply",consum:"Shop consumable",screw:"Screws"};
 const MFORMS = {sheet:"Sheet goods",lumber:"Lumber",metal:"Metal stock",other:"Other"};
 const MTHICK = {sheet:['1/8"','1/4"','3/8"','1/2"','5/8"','3/4"','1"'],lumber:["1x2","1x4","1x6","1x12","2x2","2x4","2x6","2x8","2x12","4x4"],metal:['1" sq tube 16 ga','1" sq tube 11 ga','1.5" sq tube 14 ga','2" sq tube 11 ga','1" angle 1/8"','1/4" flat bar','1/2" round bar'],other:[]};
 const MSIZE = ["4' x 8'","4' x 10'","5' x 5'","5' x 10'","2' x 4'","Partial sheet"], MLEN = ["8'","10'","12'","16'","20'","24'","Offcut"];
@@ -196,14 +196,27 @@ function matSpec(it){ if(it.kind!=="material"||!it.mform) return ""; return [MFO
 const CLIENTS = ["Tito's","Verdadero","Aguasol"];
 const GUNITS = ["units","bundles","cases","boxes","kits","packs","bags","pallets"];
 const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : it.kind==="psheet" ? "sheets" : it.kind==="ink" ? "on hand" : it.mform==="sheet" ? "sheets" : it.mform==="lumber"||it.mform==="metal" ? "pcs" : "on hand");
-const FORM_KINDS = ["rental","material","giveaway","build","misc","box"];
-const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F",box:"P",misc:"M"};
+const FORM_KINDS = ["rental","material","giveaway","build","misc","box","pallet"];
+const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F",box:"P",pallet:"K",misc:"M"};
 /* Ropaks: an item whose loc is a Ropak's tag is inside that Ropak; the Ropak's own loc is the rack spot */
-const isBoxTag=c=>/^P-\d+$/.test(up(c||""));
-function boxByTag(t){ t=up(t||""); if(!isBoxTag(t)) return null; for(const i of items.values()) if(i.kind==="box"&&up(i.tag)===t) return i; return null; }
+const isBoxTag=c=>/^[PK]-\d+$/.test(up(c||""));
+function boxByTag(t){ t=up(t||""); if(!isBoxTag(t)) return null; for(const i of items.values()) if(isCont(i)&&up(i.tag)===t) return i; return null; }
 const boxOf=it=>boxByTag(it&&it.loc);
 const spotOf=it=>{ const b=boxOf(it); return up(b?b.loc:(isBoxTag(it&&it.loc)?"":(it&&it.loc)||"")); };
 const contents=bx=>[...items.values()].filter(i=>i.id!==bx.id&&up(i.loc)===up(bx.tag));
+/* Pallets (kind "pallet", tag K-) hold items like Ropaks. Size: 4x4, 4x6, 4x8 or custom (dimL x dimW inches). Over 96 x 48 is OVERSIZE: floor only. */
+const isCont=it=>!!it&&(it.kind==="box"||it.kind==="pallet");
+const cName=it=>it&&it.kind==="pallet"?"pallet":"Ropak", cIcon=it=>it&&it.kind==="pallet"?"🟫":"📦";
+const PSZ={"4x4":[48,48],"4x6":[72,48],"4x8":[96,48]};
+function palDims(it){ if(!it) return null; const p=it.pallet||(it.kind==="pallet"||it.kind==="build"?"4x4":""); if(p==="custom"){ const a=+it.dimL||0,b=+it.dimW||0; return a&&b?[Math.max(a,b),Math.min(a,b)]:null; } return PSZ[p]||null; }
+const oversize=it=>{ const d=palDims(it); return !!d&&(d[0]>96||d[1]>48); };
+const spots2=it=>{ const d=palDims(it); return !!d&&!oversize(it)&&d[0]>48; };
+const ftIn=n=>{ n=Math.round(+n||0); const F=Math.floor(n/12), I=n%12; return F?`${F}′${I?I+"″":""}`:`${I}″`; };
+function palLabel(it){ const d=palDims(it), p=it.pallet||"4x4"; if(!d) return p==="custom"?"Custom":""; const sz=PSZ[p]?p.replace("x","×"):`${ftIn(d[1])}×${ftIn(d[0])}`; return oversize(it)?"OVERSIZE "+sz:sz; }
+const palKey=it=>oversize(it)?"over":(it.pallet||"4x4");
+const spotN=it=>{ const k=palKey(it); return k==="over"||k==="floor"||k==="none"?0:spots2(it)?2:1; };
+const palText=it=>{ const p=it.pallet||"4x4"; if(p==="floor") return "Floor"; if(p==="none") return "No pallet"; const l=palLabel(it); return l+(oversize(it)?" (floor only)":spots2(it)?" (2 spots)":""); };
+const isFloor=c=>/^(BLD|OUT|RCV)(-|$)/.test(up(c||""));
 const photoUrls={};
 async function photoUrl(path){ if(photoUrls[path]) return photoUrls[path]; const {data,error}=await sb.storage.from("photos").createSignedUrl(path,3600); if(error) throw error; return photoUrls[path]=data.signedUrl; }
 async function showPhoto(it){ const box=$("#ph .ph-img"); if(!box||!it.photo) return; try{ const u=await photoUrl(it.photo); box.innerHTML=`<img src="${esc(u)}" alt="Photo of ${esc(it.name)}" data-zoom="1">`; }catch(e){ box.innerHTML=`<span class="small muted">Couldn't load the photo${/bucket|not found/i.test(e.message||"")?" (photo storage isn't set up yet)":""}.</span>`; } }
@@ -219,9 +232,9 @@ function takePhoto(id){
 }
 function nextBin(code){ const p=up(code||"").split("-"); if(p.length!==4) return ""; const bi=["L","M","R"].indexOf(p[3]); if(bi<0) return ""; if(bi<2) return [p[0],p[1],p[2],["L","M","R"][bi+1]].join("-"); const li=LET.indexOf(p[1]); return li>=0&&li<LET.length-1?[p[0],LET[li+1],p[2],"L"].join("-"):""; }
 const spotsOf=it=>[spotOf(it),up(it.loc2||"")].filter(Boolean);
-function locHtml(it,big){ const b=boxOf(it); if(!b&&it.loc2) return label(it.loc,big)+`<div class="small muted" style="margin-top:2px">+ ${esc(it.loc2)} (4×8)</div>`; return b?`<span class="boxchip" data-open="${esc(b.id)}">📦 ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
+function locHtml(it,big){ const b=boxOf(it); if(!b&&it.loc2) return label(it.loc,big)+`<div class="small muted" style="margin-top:2px">+ ${esc(it.loc2)} (${esc(palLabel(it)||"2 spots")})</div>`; return b?`<span class="boxchip" data-open="${esc(b.id)}">${cIcon(b)} ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
 const TABS = [["limbo","Limbo"],["map","Map"],["builds","Builds"],["clients","Clients"],["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
-const GROUPS=[["storage","Storage",[["limbo","Limbo"],["ropaks","Ropaks"],["rentals","Rentals"],["giveaways","Giveaways"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["builds","Builds"],["pack","Packing"],["trucks","Trucks"]]],["more","More",[["snacks","Snacks"],["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
+const GROUPS=[["storage","Storage",[["limbo","Limbo"],["ropaks","Ropaks"],["pallets","Pallets"],["rentals","Rentals"],["giveaways","Giveaways"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["builds","Builds"],["pack","Packing"],["trucks","Trucks"]]],["more","More",[["snacks","Snacks"],["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
 const groupOf=v=>GROUPS.find(g=>g[2].some(([k])=>k===v));
 function lastSub(g){ try{ const v=localStorage.getItem("sub-"+g[0]); if(g[2].some(([k])=>k===v)) return v; }catch(_){} return g[2][0][0]; }
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
@@ -256,7 +269,7 @@ function badge(it){
     const main=s==="Repair"&&!n?`<span class="tag rep">Repair</span>`:!n?`<span class="tag in">${T>1?T+" in":"In"}</span>`:n>=T?`<span class="tag out">${T>1?"All out":"Out"} · ${esc(js)}</span>`:`<span class="tag out">${n} of ${T} out · ${esc(js)}</span>`;
     return `${main}${b>0?` <span class="tag rep">🔧 ${b} need${b===1?"s":""} repair</span>`:""}`; }
   if(it.kind==="build") return `<span class="tag">${esc(it.status||"In progress")}</span>`;
-  if(it.kind==="box"){ const n=contents(it).length; return `<span class="tag">${n} item${n===1?"":"s"} inside</span>`; }
+  if(isCont(it)){ const n=contents(it).length, P=it.kind==="pallet"; return `${P?`<span class="tag${oversize(it)?" rep":""}">${esc(palLabel(it))}</span> `:""}<span class="tag">${n} item${n===1?"":"s"} ${P?"on it":"inside"}</span>`; }
   if(it.qty!=null && it.qty!=="") return `<span class="tag${isLow(it)?" low":""}">${esc(it.qty)} ${esc(gUnit(it))}${isLow(it)?" · low":""}</span>`;
   return "";
 }
@@ -339,7 +352,7 @@ async function decode(file){
 /* ---------- data writes ---------- */
 async function saveItem(it, act, extra){
   if(!db) return toast("Not connected. Sign in to save.");
-  it.updatedAt=Date.now(); it.updatedBy=me; if(it.kind==="build") it.loc2=it.pallet==="4x8"&&it.loc?(it.loc2&&up(it.loc2)!==up(it.loc)?up(it.loc2):nextBin(it.loc)):"";
+  it.updatedAt=Date.now(); it.updatedBy=me; if(it.kind==="build"||it.kind==="pallet") it.loc2=spots2(it)&&it.loc&&!isBoxTag(it.loc)?(it.loc2&&up(it.loc2)!==up(it.loc)?up(it.loc2):nextBin(it.loc)):"";
   try{ await db.collection("items").doc(it.id).set(JSON.parse(JSON.stringify({...it,id:undefined}))); items.set(it.id,{...it});
     if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
   catch(e){ toast("Couldn't save: "+(e&&e.message||"no permission")); return false; }
@@ -359,7 +372,7 @@ function render(){
   setTimeout(()=>$("#subtabs a.on")?.scrollIntoView({block:"nearest",inline:"center"}),0);
   const m=$("#main"); m.classList.toggle("wide",view==="trucks"&&!!curTruck); document.body.classList.toggle("tkmode",view==="trucks"&&!!curTruck);
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
-  m.innerHTML = ({trucks:vTrucks,snacks:vSnacks,ropaks:vRopaks,clients:vClients,builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
+  m.innerHTML = ({trucks:vTrucks,snacks:vSnacks,ropaks:()=>vCont("box"),pallets:()=>vCont("pallet"),clients:vClients,builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
   if(view==="snacks") snPhotos();
   if(view==="setup"){ previewLabels(); if($("#lfmt")) $("#lfmt").value=lfmt(); }
@@ -369,7 +382,7 @@ function findRow(i){ const b=boxOf(i), m=b?boxQty(i):""; return m?`<div class="g
 function vFind(){
   const list=search(q);
   return `<div class="search"><input id="q" type="search" placeholder="Search, or scan with a USB scanner" autocomplete="off" aria-label="Search items"><button class="p" data-act="scan">Scan</button></div>
-  <div class="chips"><button class="${!kindF?"on":""}" data-kind="">All</button>${Object.entries(KINDS).filter(([k])=>["rental","material","giveaway","build","box","misc"].includes(k)).map(([k,n])=>`<button class="${kindF===k?"on":""}" data-kind="${k}">${n}</button>`).join("")}</div>
+  <div class="chips"><button class="${!kindF?"on":""}" data-kind="">All</button>${Object.entries(KINDS).filter(([k])=>["rental","material","giveaway","build","box","pallet","misc"].includes(k)).map(([k,n])=>`<button class="${kindF===k?"on":""}" data-kind="${k}">${n}</button>`).join("")}</div>
   <div id="res">${resList(list)}</div>`;
 }
 function summaryHtml(){
@@ -378,7 +391,7 @@ function summaryHtml(){
   const mats=A.filter(i=>["material","part","consum","screw"].includes(i.kind));
   const vp=A.filter(i=>["vinyl","psheet","ink","supply"].includes(i.kind));
   const g=K("giveaway"), nextF=[...fests.values()].filter(f=>!f.done).sort((a,b)=>String(a.date||"9").localeCompare(String(b.date||"9")))[0];
-  const bld=K("build"), bx=K("box"), misc=K("misc"), limbo=A.filter(noHome).length;
+  const bld=K("build"), bx=K("box"), pal=K("pallet"), misc=K("misc"), limbo=A.filter(noHome).length;
   const card=(go,icon,title,count,lines,alert)=>`<button class="sumc${alert?" alert":""}" ${go}><div class="sc-h"><span class="sc-i">${icon}</span><b>${title}</b><span class="sc-n">${count}</span></div>${lines.filter(Boolean).map(l=>`<div class="sc-l">${l}</div>`).join("")}</button>`;
   return `<div class="sumgrid">
   ${card('data-tab="rentals"',"🪑","Rentals",r.length,[rOut?`${pl(rOut,"item")} out on jobs`:"Everything is in",rRep?`<span class="bad">🔧 ${rRep} need repair</span>`:""],rRep)}
@@ -388,6 +401,7 @@ function summaryHtml(){
   ${card('data-tab="p3d"',"🧵","3D printing",A.filter(i=>["filament","print3d","sup3d"].includes(i.kind)).length,[p3LowN()?`<span class="bad">⚠️ ${p3LowN()} running low</span>`:"Nothing low"],p3LowN())}
   ${card('data-tab="builds"',"🛠️","Builds",bld.length,[bld.filter(i=>(i.repairs||[]).length).length?`<span class="bad">🔧 ${bld.filter(i=>(i.repairs||[]).length).length} need repair</span>`:"No repairs needed"],bld.filter(i=>(i.repairs||[]).length).length)}
   ${card('data-kind="box"',"📦","Ropaks",bx.length,[`${pl(bx.reduce((a,b)=>a+contents(b).length,0),"item")} packed inside`])}
+  ${pal.length?card('data-tab="pallets"',"🟫","Pallets",pal.length,[`${pl(pal.reduce((a,b)=>a+contents(b).length,0),"item")} on them`,pal.filter(oversize).length?`${pal.filter(oversize).length} oversize`:""]):""}
   ${card('data-tab="limbo"',"🕳️","Limbo",limbo,[limbo?"Need a spot":"Everything has a home"],limbo)}
   ${misc.length?card('data-kind="misc"',"🧺","Other",misc.length,["Odds and ends"]):""}
   </div>`;
@@ -623,40 +637,45 @@ function vP3d(){
 }
 let bQ="", bClient="", bFest="";
 let rQ="", rQOpen="";
-function vRopaks(){
-  const A=[...items.values()].filter(i=>i.kind==="box").sort((a,b)=>String(a.tag).localeCompare(String(b.tag))), q=rQ.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
-  const L=A.filter(b=>!q||words.every(w=>(hay(b)+" "+contents(b).map(hay).join(" ")).includes(w)));
+let pQ="", pSz="";
+function vCont(kind){
+  const P=kind==="pallet", Q=P?pQ:rQ, N=P?"pallet":"Ropak", I=P?"🟫":"📦";
+  const A=[...items.values()].filter(i=>i.kind===kind).sort((a,b)=>String(a.tag).localeCompare(String(b.tag))), q=Q.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
+  const L=A.filter(b=>(!P||!pSz||palKey(b)===pSz)&&(!q||words.every(w=>(hay(b)+" "+contents(b).map(hay).join(" ")).includes(w))));
   const g={}; L.forEach(b=>(g[b.client||"No client"] ||= []).push(b));
   const qn=x=>x.name+(x.qty>1?" ×"+x.qty:"");
-  const brow=b=>{ const c=contents(b), open=rQOpen===b.id; return `<div class="rcard"><div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">📦 ${esc(b.tag||"")}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}</div><div class="sub">${[b.loc?"At "+b.loc:"No spot (Limbo)",c.length?c.length+" item"+(c.length>1?"s":"")+" inside":"Empty"].map(esc).join(" · ")}</div></div></div>${c.length?`<div class="rcl">${c.map(x=>`<div class="rci"><span class="rcn" data-open="${esc(x.id)}">${esc(x.name)}${x.kind==="rental"?` <span class="muted small">· rental</span>`:""}</span>${boxQty(x)?boxQty(x):`<button type="button" class="small" data-takeout="${esc(x.id)}">Take out</button>`}</div>`).join("")}</div>`:""}
+  const brow=b=>{ const c=contents(b), open=rQOpen===b.id; return `<div class="rcard"><div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">${I} ${esc(b.tag||"")}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}${P?` <span class="tag${oversize(b)?" rep":""}">${esc(palLabel(b))}</span>`:""}</div><div class="sub">${[b.loc?"At "+b.loc+(b.loc2?" + "+b.loc2:""):"No spot (Limbo)",c.length?c.length+" item"+(c.length>1?"s":"")+(P?" on it":" inside"):"Empty"].filter(Boolean).map(esc).join(" · ")}</div></div></div>${c.length?`<div class="rcl">${c.map(x=>`<div class="rci"><span class="rcn" data-open="${esc(x.id)}">${esc(x.name)}${x.kind==="rental"?` <span class="muted small">· rental</span>`:""}</span>${boxQty(x)?boxQty(x):`<button type="button" class="small" data-takeout="${esc(x.id)}">Take out</button>`}</div>`).join("")}</div>`:""}
     ${open?`<form class="quick" data-qbox="${esc(b.id)}" data-qlist="1" style="padding:8px 12px 12px"><div class="qrow"><input name="qn" placeholder="What is it?" autocomplete="off" enterkeyhint="next"><input name="qq" type="number" inputmode="numeric" min="1" placeholder="How many" aria-label="How many"><button class="p" type="submit">Add</button></div><div class="qsug"></div><button type="button" class="g small" data-rqopen="">Done</button></form>`:`<div class="vact" style="padding:6px 12px"><span></span><button type="button" class="small" data-rqopen="${esc(b.id)}">+ Quick add</button></div>`}</div>`; };
-  return `<h2>Ropaks</h2><p class="muted">Every Ropak, who it belongs to, where it is and what's inside. Search finds a Ropak by anything packed in it.</p>
-  <input id="rq" type="search" placeholder="Search Ropaks or what's inside, e.g. extension cord" value="${esc(rQ)}" style="margin:10px 0">
-  <div class="acts"><button class="p" data-act="newropak">+ New Ropak</button></div>
-  ${Object.keys(g).sort((a,b)=>(a==="No client")-(b==="No client")||a.localeCompare(b)).map(c=>`<h3>${esc(c)} <span class="muted small">${g[c].length}</span></h3>${g[c].map(brow).join("")}`).join("")||`<div class="empty">${A.length?"No Ropaks match.":"No Ropaks yet. Tap New Ropak."}</div>`}`;
+  const szc=[["","All"],["4x4","4×4"],["4x6","4×6"],["4x8","4×8"],["custom","Custom"],["over","Oversize"]].map(([k,n])=>{ const m=k?A.filter(b=>palKey(b)===k).length:A.length; return k&&!m&&pSz!==k?"":`<button class="${pSz===k?"on":""}" data-psz="${k}">${n} <span class="muted small">${m}</span></button>`; }).join("");
+  return `<h2>${P?"Pallets":"Ropaks"}</h2><p class="muted">${P?"Every pallet, its size, who it belongs to, where it is and what's on it. 4×6 and 4×8 take 2 rack spots. Anything bigger than 4×8 is OVERSIZE and lives on the floor (BLD, OUT or RCV).":"Every Ropak, who it belongs to, where it is and what's inside. Search finds a Ropak by anything packed in it."}</p>
+  <input id="${P?"pq":"rq"}" type="search" placeholder="${P?"Search pallets or what's on them":"Search Ropaks or what's inside, e.g. extension cord"}" value="${esc(Q)}" style="margin:10px 0">
+  ${P&&A.length?`<div class="chips"><span class="small muted" style="align-self:center">Size</span>${szc}</div>`:""}
+  <div class="acts"><button class="p" data-act="${P?"newpallet":"newropak"}">+ New ${N}</button></div>
+  ${Object.keys(g).sort((a,b)=>(a==="No client")-(b==="No client")||a.localeCompare(b)).map(c=>`<h3>${esc(c)} <span class="muted small">${g[c].length}</span></h3>${g[c].map(brow).join("")}`).join("")||`<div class="empty">${A.length?`No ${N}s match.`:`No ${N}s yet. Tap New ${N}.`}</div>`}`;
 }
 function clientData(){
-  const C={}; const get=c=>C[c] ||= {builds:[],boxes:[],gives:[]};
-  for(const i of items.values()){ if(i.kind==="build") get(i.client||"").builds.push(i); else if(i.kind==="box") get(i.client||"").boxes.push(i); else if(i.kind==="giveaway"&&i.client) get(i.client).gives.push(i); }
+  const C={}; const get=c=>C[c] ||= {builds:[],boxes:[],gives:[],pals:[]};
+  for(const i of items.values()){ if(i.kind==="build") get(i.client||"").builds.push(i); else if(i.kind==="pallet") get(i.client||"").pals.push(i); else if(i.kind==="box") get(i.client||"").boxes.push(i); else if(i.kind==="giveaway"&&i.client) get(i.client).gives.push(i); }
   return C;
 }
-const PAL=[["4x4","4×4 pallets"],["4x8","4×8 pallets"],["floor","On the floor"],["none","Not on a pallet"]];
-function clientSummary(c,d){ const pc=k=>d.builds.filter(i=>(i.pallet||"4x4")===k).length, spots=pc("4x4")+2*pc("4x8");
+const PAL=[["4x4","4×4 pallets"],["4x6","4×6 pallets"],["4x8","4×8 pallets"],["custom","Custom pallets"],["over","Oversize pallets"],["floor","On the floor"],["none","Not on a pallet"]];
+function clientSummary(c,d){ const PB=[...d.builds,...d.pals], pc=k=>PB.filter(i=>palKey(i)===k).length, spots=PB.reduce((n,i)=>n+spotN(i),0);
   const lines=[`${c||"No client"}: AvecMode warehouse inventory (${new Date().toLocaleDateString()})`];
-  PAL.forEach(([k,n])=>{ if(pc(k)) lines.push(`${n}: ${pc(k)}`); }); if(d.builds.length) lines.push(`Rack spots used: ${spots}`);
+  PAL.forEach(([k,n])=>{ if(pc(k)) lines.push(`${n}: ${pc(k)}`); }); if(PB.length) lines.push(`Rack spots used: ${spots}`);
   if(d.boxes.length) lines.push(`Ropaks: ${d.boxes.length}`); if(d.gives.length) lines.push(`Giveaways: ${d.gives.map(g=>`${g.name} (${g.qty??0} ${gUnit(g)})`).join(", ")}`);
-  if(d.builds.length){ lines.push("","Builds:"); d.builds.sort((a,b)=>a.name.localeCompare(b.name)).forEach(i=>lines.push(`- ${i.name} (${({"4x8":"4×8","floor":"floor","none":"no pallet"})[i.pallet]||"4×4"}${i.loc?", "+i.loc:""})`)); }
+  if(d.builds.length){ lines.push("","Builds:"); d.builds.sort((a,b)=>a.name.localeCompare(b.name)).forEach(i=>lines.push(`- ${i.name} (${palText(i)}${i.loc?", "+i.loc:""})`)); }
+  if(d.pals.length){ lines.push("","Pallets:"); d.pals.forEach(b=>lines.push(`- ${b.tag||""} ${b.name&&b.name!==b.tag?b.name:""}`.trim()+` (${palText(b)}${b.loc?", "+b.loc:""}${contents(b).length?`, ${contents(b).length} item${contents(b).length===1?"":"s"} on it`:""})`)); }
   if(d.boxes.length){ lines.push("","Ropaks:"); d.boxes.forEach(b=>lines.push(`- ${b.tag||""} ${b.name&&b.name!==b.tag?b.name:""}`.trim()+(contents(b).length?` (${contents(b).length} item${contents(b).length===1?"":"s"} inside)`:""))); }
   return lines.join("\n"); }
 function vClients(){
   const C=clientData(), names=Object.keys(C).sort((a,b)=>(!a)-(!b)||a.localeCompare(b));
-  const card=c=>{ const d=C[c], pc=k=>d.builds.filter(i=>(i.pallet||"4x4")===k).length, spots=pc("4x4")+2*pc("4x8");
+  const card=c=>{ const d=C[c], PB=[...d.builds,...d.pals], pc=k=>PB.filter(i=>palKey(i)===k).length, spots=PB.reduce((n,i)=>n+spotN(i),0), tot=d.builds.length+d.pals.length+d.boxes.length+d.gives.length;
     const stat=(n,l)=>`<div class="cst"><b>${n}</b><span>${l}</span></div>`;
     return `<div class="ccard"><div class="cch"><h3 style="margin:0">${esc(c||"No client set")}</h3><button class="small" data-csum="${esc(c)}">Copy summary</button></div>
-    <div class="cstats">${stat(pc("4x4"),"4×4 pallets")}${stat(pc("4x8"),"4×8 pallets")}${pc("floor")?stat(pc("floor"),"on the floor"):""}${pc("none")?stat(pc("none"),"no pallet"):""}${stat(d.boxes.length,"Ropaks")}${stat(spots,"rack spots")}${d.gives.length?stat(d.gives.reduce((n,g)=>n+(+g.qty||0),0),"giveaways"):""}</div>
-    <details><summary class="small">See everything (${d.builds.length+d.boxes.length+d.gives.length} item${d.builds.length+d.boxes.length+d.gives.length===1?"":"s"})</summary>${[...d.builds.sort((a,b)=>a.name.localeCompare(b.name)),...d.boxes,...d.gives].map(i=>rowHtml(i)).join("")}</details></div>`; };
-  return `<h2>Clients</h2><p class="muted">Everything stored for each client: pallets by size, Ropaks and giveaways. Set the client on a build or Ropak when you add or edit it. Tap Copy summary to paste a count into an email or Slack.</p>
-  ${names.length?names.map(card).join(""):`<div class="empty">No builds or Ropaks yet.</div>`}`;
+    <div class="cstats">${stat(pc("4x4"),"4×4 pallets")}${pc("4x6")?stat(pc("4x6"),"4×6 pallets"):""}${stat(pc("4x8"),"4×8 pallets")}${pc("custom")?stat(pc("custom"),"custom pallets"):""}${pc("over")?stat(pc("over"),"oversize"):""}${pc("floor")?stat(pc("floor"),"on the floor"):""}${pc("none")?stat(pc("none"),"no pallet"):""}${stat(d.boxes.length,"Ropaks")}${stat(spots,"rack spots")}${d.gives.length?stat(d.gives.reduce((n,g)=>n+(+g.qty||0),0),"giveaways"):""}</div>
+    <details><summary class="small">See everything (${tot} item${tot===1?"":"s"})</summary>${[...d.builds.sort((a,b)=>a.name.localeCompare(b.name)),...d.pals,...d.boxes,...d.gives].map(i=>rowHtml(i)).join("")}</details></div>`; };
+  return `<h2>Clients</h2><p class="muted">Everything stored for each client: pallets by size (builds and storage pallets), Ropaks and giveaways. Set the client on a build, pallet or Ropak when you add or edit it. Tap Copy summary to paste a count into an email or Slack.</p>
+  ${names.length?names.map(card).join(""):`<div class="empty">No builds, pallets or Ropaks yet.</div>`}`;
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-logwho]"); if(b){ logWho=b.dataset.logwho; render(); } });
 document.addEventListener("submit",async e=>{ if(e.target.id==="pladd"){ e.preventDefault(); const sg=$("#plsug"); if(sg&&!sg.hidden){ const o=sg.querySelectorAll(".plopt")[plIdx]; if(o) return plPick(o.dataset.pladd); } const pk=packs.get(curPack), v=$("#pli").value; if(!pk||!v.trim()) return; if(await addLines(pk,v)){ toast("Added. Any truck plan for this list gets it too."); setTimeout(()=>$("#pli")?.focus(),0); } }
@@ -729,7 +748,7 @@ function vBuilds(){
   const L=A.filter(i=>(!bClient||i.client===bClient)&&(!bFest||(i.festivals||[]).includes(bFest))&&(!q||words.every(w=>hay(i).includes(w))));
   const rep=A.filter(i=>(i.repairs||[]).length), clients=[...new Set(A.map(i=>i.client).filter(Boolean))].sort(), fs=[...new Set(A.flatMap(i=>i.festivals||[]))].sort();
   const g={}; L.forEach(i=>(g[i.client||"No client"] ||= []).push(i));
-  const brow=i=>`<div class="row" tabindex="0" data-open="${esc(i.id)}"><div><div class="nm">${esc(i.name)}</div><div class="sub">${[{"4x8":"4×8 pallet","floor":"Floor","none":""}[i.pallet]??"4×4 pallet",(i.festivals||[]).join(", ")].filter(Boolean).map(esc).join(" · ")}</div>${(i.repairs||[]).length?`<div style="margin-top:4px"><span class="tag rep">🔧 ${i.repairs.length} repair${i.repairs.length>1?"s":""}</span></div>`:""}</div><div style="text-align:right">${locHtml(i)}</div></div>`;
+  const brow=i=>`<div class="row" tabindex="0" data-open="${esc(i.id)}"><div><div class="nm">${esc(i.name)}</div><div class="sub">${[i.pallet==="none"?"":i.pallet==="floor"?"Floor":palLabel(i)+" pallet",(i.festivals||[]).join(", ")].filter(Boolean).map(esc).join(" · ")}</div>${(i.repairs||[]).length?`<div style="margin-top:4px"><span class="tag rep">🔧 ${i.repairs.length} repair${i.repairs.length>1?"s":""}</span></div>`:""}</div><div style="text-align:right">${locHtml(i)}</div></div>`;
   return `<h2>Builds</h2>
   ${rep.length?`<div class="lowbox"><h3>🔧 Needs repair <span class="muted small">${rep.length}</span></h3>${rep.map(i=>`<div class="lowrow"><span class="inkdot" style="background:var(--bad)"></span><div class="lr-t" data-lowopen="${esc(i.id)}"><b>${esc(i.name)}</b><div class="small muted">${esc((i.repairs||[]).map(r=>r.note||"No description").join("; "))}</div></div>${(i.repairs||[]).some(r=>r.photo)?`<span class="small muted">📷</span>`:""}</div>`).join("")}</div>`:""}
   <input id="bq" type="search" placeholder="Search builds, e.g. ACL, Tito's, bar, backdrop" value="${esc(bQ)}" style="margin:10px 0">
@@ -941,7 +960,7 @@ const tkCol=s=>{ let h=0; for(const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0
 function tkDef(p){ const d=TRUCKS[p.truck]||TRUCKS.hotshot; return {...d,L:+p.L||d.L,W:+p.W||d.W,H:+p.H||d.H}; }
 function itemSize(it){ if(!it) return null; const h=+it.dimH?+it.dimH/12:null;
   if(+it.dimL&&+it.dimW) return {l:Math.max(+it.dimL,+it.dimW)/12,w:Math.min(+it.dimL,+it.dimW)/12,h};
-  if(it.kind==="build"){ const p=it.pallet||"4x4"; return p==="4x4"?{l:4,w:4,h}:p==="4x8"?{l:8,w:4,h}:null; }
+  if(it.kind==="build"||it.kind==="pallet"){ const d=palDims(it); return d?{l:d[0]/12,w:d[1]/12,h}:null; }
   if(it.kind==="box") return {l:4,w:4,h}; return null; }
 const itStack=it=>!!it&&(it.stackable!=null?!!it.stackable:it.kind==="box");
 const itStackMax=it=>Math.max(2,+(it&&it.stackMax)||(it&&it.kind==="box"?3:2));
@@ -1328,20 +1347,20 @@ function openItem(id){
   const hist=logs.filter(l=>l.item===id).slice(0,6);
   let acts=`<button class="p" data-act="move">Move</button>`;
   if(it.kind==="rental") acts = `${rAvail(it)>0?`<button class="p" data-act="checkout">Check out to job</button>`:""}${rOutN(it)>0?`<button class="${rAvail(it)>0?"":"p"}" data-act="checkin">Check in</button>`:""}<button data-act="move">Move</button>${it.status==="Repair"?`<button data-act="checkin">Back from repair</button>`:""}`;
-  if(it.kind==="box") acts=`<button data-act="move">Move this Ropak</button>`;
+  if(isCont(it)) acts=`<button data-act="move">Move this ${cName(it)}</button>`;
   if(it.kind==="giveaway") acts=`<button class="p" data-act="pull">Log a pull</button><button data-act="receive">Receive more</button><button data-act="move">Move</button>`;
   if(it.kind==="material"||it.kind==="part") acts+=`<button data-act="count">Update count</button>`;
   if(it.kind==="build") acts+=["In progress","Ready","Shipped"].filter(s=>s!==(it.status||"In progress")).map(s=>`<button data-status="${s}">Mark ${s}</button>`).join("");
-  const dlx=[["Kind",KINDS[it.kind]],["Client",it.kind==="build"?it.client:""],["Festivals",(it.festivals||[]).join(", ")],["Pallet",it.kind==="build"?({"4x4":"4×4","4x8":"4×8 (2 spots)",floor:"Floor",none:"No pallet"}[it.pallet||"4x4"]):""],["How many",it.kind==="rental"&&it.qty!=null?it.qty:""],["Material",it.kind==="material"&&it.mform?MFORMS[it.mform]:""],["Thickness",it.thick],["Size",it.mform==="sheet"?it.size:""],["Length",it.mform!=="sheet"?it.length:""],["Tag",it.tag],["Home spot",it.kind==="rental"&&it.home!==it.loc?it.home:""],["Job",it.job],["Client",it.client],["Campaign",it.campaign],["Per case",it.perCase],["Reorder at",it.min?it.min+" "+(it.unit||(it.kind==="giveaway"?"cases":"")):""],["Keywords",it.keywords],["Notes",it.notes],["Last change",it.updatedAt?ago(it.updatedAt)+(it.updatedBy?" by "+who(it.updatedBy):""):""]].filter(r=>r[1]);
+  const dlx=[["Kind",KINDS[it.kind]],["Client",it.kind==="build"||it.kind==="pallet"?it.client:""],["Festivals",(it.festivals||[]).join(", ")],["Pallet",it.kind==="build"||it.kind==="pallet"?palText(it):""],["How many",it.kind==="rental"&&it.qty!=null?it.qty:""],["Material",it.kind==="material"&&it.mform?MFORMS[it.mform]:""],["Thickness",it.thick],["Size",it.mform==="sheet"?it.size:""],["Length",it.mform!=="sheet"?it.length:""],["Tag",it.tag],["Home spot",it.kind==="rental"&&it.home!==it.loc?it.home:""],["Job",it.job],["Client",it.client],["Campaign",it.campaign],["Per case",it.perCase],["Reorder at",it.min?it.min+" "+(it.unit||(it.kind==="giveaway"?"cases":"")):""],["Keywords",it.keywords],["Notes",it.notes],["Last change",it.updatedAt?ago(it.updatedAt)+(it.updatedBy?" by "+who(it.updatedBy):""):""]].filter(r=>r[1]);
   openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
-  <div class="photo" id="ph" data-pid="${esc(id)}">${it.photo?`<div class="ph-img"><span class="muted small">Loading photo…</span></div>`:""}<button type="button" class="${it.kind==="box"&&!it.photo?"p":""}" data-photo="${esc(id)}">📷 ${it.photo?"Retake photo":it.kind==="box"?"Take a top-down photo":"Add a photo"}</button></div>
-  ${it.kind==="box"?(()=>{ const c=contents(it); return `<h3>Inside this Ropak <span class="muted small">${c.length} item${c.length===1?"":"s"}</span></h3>
+  <div class="photo" id="ph" data-pid="${esc(id)}">${it.photo?`<div class="ph-img"><span class="muted small">Loading photo…</span></div>`:""}<button type="button" class="${isCont(it)&&!it.photo?"p":""}" data-photo="${esc(id)}">📷 ${it.photo?"Retake photo":isCont(it)?"Take a top-down photo":"Add a photo"}</button></div>
+  ${isCont(it)?(()=>{ const c=contents(it); return `<h3>${it.kind==="pallet"?"On this pallet":"Inside this Ropak"} <span class="muted small">${c.length} item${c.length===1?"":"s"}</span></h3>
     ${c.map(i=>`<div class="lim">${rowHtml(i,true)}<div style="display:flex;gap:6px;align-items:center">${boxQty(i)}<button data-takeout="${esc(i.id)}">${boxQty(i)?"Take all out":"Take out"}</button></div></div>`).join("")||`<div class="empty">Empty. Scan items in, or add new ones.</div>`}
     <form class="note quick" data-qbox="${esc(it.id)}"><label for="qn"><b>Quick add</b> <span class="muted small">anything, e.g. picture frames, beads, shop vac</span></label>
     <div class="qrow"><input id="qn" placeholder="What is it?" autocomplete="off" enterkeyhint="done"><input id="qq" type="number" inputmode="numeric" min="1" placeholder="How many" aria-label="How many"><button class="p" type="submit">Add</button></div><div class="qsug"></div></form>
     <div class="acts"><button data-boxscan="${esc(it.id)}">Scan tagged items in</button><button data-boxnew="${esc(it.id)}">+ Full item form</button></div>
     <div class="inline"><input id="bxq" placeholder="Or search to add, e.g. extension cords" data-bx="${esc(it.id)}"></div><div id="bxr"></div>`; })():""}
-  ${(()=>{ const sp=spotOf(it), bx=boxOf(it); return `<div class="where"><div>${bx?`<p class="inbox">Inside Ropak <a href="#" data-open="${esc(bx.id)}"><b>📦 ${esc(bx.tag)}</b>${bx.name&&bx.name!==bx.tag?" · "+esc(bx.name):""}</a></p>`:""}${sp?label(sp,true):label("",true)}${sp&&ZONES[sp.split("-")[0]]?`<p class="small muted">${esc(ZONES[sp.split("-")[0]][0])}</p>`:""}</div>${sp?mapSvg(spotsOf(it),true):""}</div>${it.loc2?`<p class="small" style="margin:-4px 0 8px">4×8 pallet: also takes <b>${esc(it.loc2)}</b></p>`:""}`; })()}
+  ${(()=>{ const sp=spotOf(it), bx=boxOf(it); return `<div class="where"><div>${bx?`<p class="inbox">${bx.kind==="pallet"?"On pallet":"Inside Ropak"} <a href="#" data-open="${esc(bx.id)}"><b>${cIcon(bx)} ${esc(bx.tag)}</b>${bx.name&&bx.name!==bx.tag?" · "+esc(bx.name):""}</a></p>`:""}${sp?label(sp,true):label("",true)}${sp&&ZONES[sp.split("-")[0]]?`<p class="small muted">${esc(ZONES[sp.split("-")[0]][0])}</p>`:""}</div>${sp?mapSvg(spotsOf(it),true):""}</div>${it.loc2?`<p class="small" style="margin:-4px 0 8px">${esc(palLabel(it)||"Wide")} pallet: also takes <b>${esc(it.loc2)}</b></p>`:""}`; })()}
   ${it.kind==="giveaway"?stepper(it,true):(it.kind==="material"||it.kind==="part"||(it.kind==="misc"&&it.qty!=null))?`<p class="small muted" style="margin:10px 0 -6px">Used some? Tap − for each one you take. + when more arrive.</p>${stepper(it,true)}`:""}
   ${it.kind==="rental"||it.kind==="build"?`<div class="repbox"><div><b>${it.kind==="build"?"Repairs needed":"Need repair"}</b><span class="small muted">${it.kind==="build"?"tap + to report damage":it.qty>1?`of ${esc(it.qty)} total`:"tap + if it's damaged"}</span></div><div class="rstep"><button type="button" data-rep="-1" data-rid="${esc(id)}" aria-label="One fixed">−</button><span class="qty${num(it.broken)>0?" bad":""}">${num(it.broken)}</span><button type="button" data-repadd="${esc(id)}" aria-label="One more needs repair">+</button></div></div>
   <div id="repform"></div>${(it.repairs||[]).map((r,i)=>`<div class="repnote"><div><b>${r.n>1?esc(r.n)+"× ":""}${esc(r.note||"No description")}</b><div class="small muted">${esc(ago(r.t))} · ${esc(who(r.by))}</div>${r.photo?`<button type="button" class="small" data-rphoto="${esc(r.photo)}" style="margin-top:4px">📷 See damage photo</button>`:""}</div><button type="button" data-fixed="${i}" data-rid="${esc(id)}">Fixed</button></div>`).join("")}`:""}
@@ -1353,17 +1372,17 @@ function openItem(id){
 }
 function rackFace(sec){
   const z=ZONES[sec.split("-")[0]], col=z?z[1]:"#555", all=[...items.values()], at=c=>all.filter(i=>up(i.loc)===c||up(i.loc2||"")===c), used=new Set();
-  const nm=i=>i.kind==="box"?`📦 ${i.tag}${i.name&&i.name!==i.tag?" · "+i.name:""}`:i.name;
+  const nm=i=>isCont(i)?`${cIcon(i)} ${i.tag}${i.name&&i.name!==i.tag?" · "+i.name:""}`:i.name;
   let cells="";
   [["3","Shelf 3 · top"],["2","Shelf 2"],["1","Shelf 1 · floor"]].forEach(([l,lab])=>{ cells+=`<div class="rfl">${lab}</div>`;
     ["L","M","R"].forEach((b,bi)=>{ const c=`${sec}-${l}-${b}`; if(used.has(c)) return;
-      const here=at(c), wide=here.find(i=>i.pallet==="4x8"&&i.loc2&&up(i.loc)===c&&up(i.loc2)===`${sec}-${l}-${"LMR"[bi+1]}`); let span=1; if(wide){ span=2; used.add(up(wide.loc2)); }
-      const lines=[]; here.forEach(i=>{ lines.push(`<div class="rfi">${esc(nm(i))}${i.client?` <span class="rfc">${esc(i.client)}</span>`:""}</div>`); if(i.kind==="box") contents(i).slice(0,3).forEach(x=>lines.push(`<div class="rfs">· ${esc(x.name)}</div>`)); });
+      const here=at(c), wide=here.find(i=>i.loc2&&up(i.loc)===c&&up(i.loc2)===`${sec}-${l}-${"LMR"[bi+1]}`); let span=1; if(wide){ span=2; used.add(up(wide.loc2)); }
+      const lines=[]; here.forEach(i=>{ lines.push(`<div class="rfi">${esc(nm(i))}${i.client?` <span class="rfc">${esc(i.client)}</span>`:""}</div>`); if(isCont(i)) contents(i).slice(0,3).forEach(x=>lines.push(`<div class="rfs">· ${esc(x.name)}</div>`)); });
       cells+=`<button type="button" class="rfb${here.length?" full":""}" style="grid-column:span ${span}" data-spot="${c}"><span class="rfa">${l}-${b}${span>1?"+"+"LMR"[bi+1]:""}</span>${lines.length?lines.slice(0,5).join("")+(lines.length>5?`<div class="rfs">+${lines.length-5} more</div>`:""):`<div class="rfe">empty</div>`}</button>`; }); });
   return `<div class="rf" style="--zc:${col}"><div class="rfh">${esc(sec)} <span>${esc(z?z[0]:"")} · rack face, looking at it</span></div><div class="rfg"><div></div><div class="rfbl">Left</div><div class="rfbl">Middle</div><div class="rfbl">Right</div>${cells}</div></div>`;
 }
 function openSpot(code){
-  const here=[...items.values()].filter(i=>spotsOf(i).some(l=>l===code||l.startsWith(code+"-"))).sort((a,b)=>(a.kind==="box"?0:1)-(b.kind==="box"?0:1)||String(a.loc).localeCompare(String(b.loc))), z=ZONES[code.split("-")[0]];
+  const here=[...items.values()].filter(i=>spotsOf(i).some(l=>l===code||l.startsWith(code+"-"))).sort((a,b)=>(isCont(a)?0:1)-(isCont(b)?0:1)||String(a.loc).localeCompare(String(b.loc))), z=ZONES[code.split("-")[0]];
   openSheet(`<div class="shead"><div><p class="muted small" style="margin:0">${esc(z?z[0]:"Spot")}</p></div>${X}</div><div class="where">${label(code,true)}${mapSvg(code,true)}</div>${/^[A-Z]{3}-[A-Z]$/.test(code)?rackFace(code):""}
   <h3>${here.length?here.length+" item"+(here.length>1?"s":"")+" here":"Nothing recorded here"}</h3>${here.map(i=>rowHtml(i)).join("")}
   <div class="acts"><button class="p" data-newat="${esc(code)}">+ Add item here</button><button data-act="scanhere" data-spot2="${esc(code)}">Scan item to move here</button></div>`);
@@ -1376,7 +1395,7 @@ function spotPicker(loc,kind,loc2){
   const p=up(loc).split("-");
   return `<fieldset class="spot"><legend>Where it's stored</legend><button type="button" class="limbobtn${loc?"":" on"}" data-limbo="1">🕳️ No home yet, put it in Limbo</button><button type="button" class="p mapbtn" data-mappick="1">🗺️ Pick the spot on the map</button><input type="hidden" id="fl2" value="${esc(loc2||"")}"><div class="small muted" style="margin:8px 0 4px">Or choose it from the lists:</div>${kind==="giveaway"?`<div class="small muted" style="margin:4px 0 6px">Giveaway pallets</div><div class="chips">${["GVY-1","GVY-2","GVY-3"].map(c=>`<button type="button" class="${up(loc)===c?"on":""}" data-pallet="${c}">${c}</button>`).join("")}</div><div class="small muted" style="margin-bottom:4px">Or pick a rack spot:</div>`:""}<div class="spotsel">${SPOT.map(([id,lab,opts],i)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-spotpart="1"><option value="">${i?"–":"Pick"}</option>${opts.map(o=>`<option ${p[i]===o?"selected":""} value="${o}">${i===0?o+" · "+ZONES[o][0]:o}</option>`).join("")}</select></div>`).join("")}</div>
   <div class="inline" style="margin-top:6px">${fld("fl","Spot address",loc,"",'placeholder="RNT-C-2-L" autocapitalize="characters"')}<button type="button" data-scanto="fl">Scan spot</button></div>
-  ${kind!=="box"&&kind!=="giveaway"?(()=>{ const bxs=[...items.values()].filter(i=>i.kind==="box"&&i.tag).sort((a,b)=>String(a.tag).localeCompare(String(b.tag))); return `<div style="margin-top:10px"><label for="fbx">Or put it inside a Ropak</label><div class="inline">${bxs.length?`<select id="fbx"><option value="">Not in a Ropak</option>${bxs.map(b=>`<option value="${esc(b.tag)}" ${up(loc)===up(b.tag)?"selected":""}>📦 ${esc(b.tag)}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}${b.loc?" ("+esc(b.loc)+")":""}</option>`).join("")}</select>`:`<span class="small muted" style="flex:1">No Ropaks set up yet</span>`}<button type="button" class="p" data-scanbox="fl">📦 Scan Ropak</button></div></div>`; })():""}
+  ${!isCont({kind})&&kind!=="giveaway"?(()=>{ const bxs=[...items.values()].filter(i=>isCont(i)&&i.tag).sort((a,b)=>String(a.tag).localeCompare(String(b.tag))); return `<div style="margin-top:10px"><label for="fbx">Or put it in a Ropak or on a pallet</label><div class="inline">${bxs.length?`<select id="fbx"><option value="">Not in a Ropak or on a pallet</option>${bxs.map(b=>`<option value="${esc(b.tag)}" ${up(loc)===up(b.tag)?"selected":""}>${cIcon(b)} ${esc(b.tag)}${b.name&&b.name!==b.tag?" · "+esc(b.name):""}${b.loc?" ("+esc(b.loc)+")":""}</option>`).join("")}</select>`:`<span class="small muted" style="flex:1">No Ropaks or pallets set up yet</span>`}<button type="button" class="p" data-scanbox="fl">📦 Scan Ropak or pallet</button></div></div>`; })():""}
   <div id="spv" class="small" style="margin-top:8px">${loc?(isBoxTag(loc)?"📦 "+esc(up(loc)):label(loc)+(loc2?` <span class="muted">+ also takes</span> ${label(loc2)}`:"")):!loc?'<span class="muted">Goes to <b>Limbo</b> until you give it a spot from the Limbo tab.</span>':'<span class="muted">Pick the rack above, or scan the spot label. Floor spots can be typed, like BLD-1.</span>'}</div></fieldset>`;
 }
 function mapPick(){
@@ -1384,21 +1403,22 @@ function mapPick(){
     box.addEventListener("click",e=>{ e.stopPropagation(); const t=e.target.closest("[data-mpx],[data-spot],[data-mpback],[data-mpcell],[data-mpzone],[data-mpuse]"); if(!t){ if(e.target.classList.contains("mpv")) box.innerHTML=""; return; }
       if(t.dataset.mpx!==undefined) return box.innerHTML="";
       if(t.dataset.mpback!==undefined) return mapStep();
-      if(t.dataset.mpzone) return mapSet(t.dataset.mpzone);
-      if(t.dataset.mpcell){ if(!two()) return mapSet(t.dataset.mpcell); const c=t.dataset.mpcell, i=mpSel.indexOf(c); if(i>=0) mpSel.splice(i,1); else { mpSel.push(c); if(mpSel.length>2) mpSel.shift(); } return rackStep(mpSec); }
+      if(t.dataset.mpzone){ if(overF()&&!isFloor(t.dataset.mpzone)) return toast("Oversize pallets go on the floor: BLD, OUT or RCV"); return mapSet(t.dataset.mpzone); }
+      if(t.dataset.mpcell){ if(overF()) return toast("Oversize pallets go on the floor: BLD, OUT or RCV"); if(!two()) return mapSet(t.dataset.mpcell); const c=t.dataset.mpcell, i=mpSel.indexOf(c); if(i>=0) mpSel.splice(i,1); else { mpSel.push(c); if(mpSel.length>2) mpSel.shift(); } return rackStep(mpSec); }
       if(t.dataset.mpuse!==undefined){ const [a,b]=[...mpSel].sort((x,y)=>{ const bi=v=>"LMR".indexOf(v.split("-")[3]); return x.split("-")[2]-y.split("-")[2]||bi(x)-bi(y); }); return mapSet(a,b); }
       const c=t.dataset.spot; if(/^[A-Z]{3}-[A-Z]$/.test(c)){ mpSel=[]; const cur=up($("#fl")?.value||""); if(cur.startsWith(c+"-")){ mpSel=[cur]; const c2=up($("#fl2")?.value||""); if(two()&&c2.startsWith(c+"-")) mpSel.push(c2); } return rackStep(c); } return zoneStep(c); }); }
   mapStep();
 }
-let mpSel=[], mpSec=""; const two=()=>$("#fps")?.value==="4x8";
+let mpSel=[], mpSec=""; const two=()=>{ const k=$("#fk")?.value; return (k==="build"||k==="pallet")&&spots2({kind:k,pallet:$("#fps")?.value,dimL:+($("#fdl")?.value||0),dimW:+($("#fdw")?.value||0)}); };
+const overF=()=>{ const k=$("#fk")?.value; return (k==="build"||k==="pallet")&&oversize({kind:k,pallet:$("#fps")?.value,dimL:+($("#fdl")?.value||0),dimW:+($("#fdw")?.value||0)}); };
 const mpHead=(t,back)=>`<div class="shead"><h2 style="margin:0">${t}</h2><button type="button" class="g" data-mpx="1" aria-label="Close">✕</button></div>${back?`<button type="button" class="small" data-mpback="1" style="margin:6px 0">← Back to the map</button>`:""}`;
 function mapStep(){ const cur=$("#fl")?.value||"";
-  $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead("Tap where it goes")}<p class="small muted" style="margin:4px 0 8px">Tap a rack section (the small boxes in the rack rows) or a floor zone. North is up.</p>${mapSvg(cur)}</div></div>`; }
+  $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead("Tap where it goes")}<p class="small muted" style="margin:4px 0 8px">${overF()?`<b style="color:var(--bad)">OVERSIZE: tap a floor area, BLD, OUT or RCV.</b> `:""}Tap a rack section (the small boxes in the rack rows) or a floor zone. North is up.</p>${mapSvg(cur)}</div></div>`; }
 function zoneStep(z){ const v=ZONES[z]; if(!v) return;
   $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead(esc(z)+" · "+esc(v[0]),1)}<p class="muted">This is a floor area, not a rack. Use it as the spot?</p><div class="acts"><button type="button" class="p" data-mpzone="${esc(z)}">Store it in ${esc(z)}</button></div></div></div>`; }
 function rackStep(sec){ mpSec=sec; const z=ZONES[sec.split("-")[0]], cur=up($("#fl")?.value||""), n=c=>countIn(c), tw=two(), isOn=c=>tw?mpSel.includes(c):cur===c;
   const lv=[["3","Shelf 3<br>top"],["2","Shelf 2"],["1","Shelf 1<br>floor"]];
-  $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead("Section "+esc(sec),1)}<p class="small muted" style="margin:2px 0">${esc(z?z[0]:"")} · ${tw?`<b style="color:var(--ink)">4×8 pallet: tap the 2 spots it will take</b> (${mpSel.length} of 2 picked).`:"pick the shelf and the bin."} You're looking at the rack face on.</p>
+  $("#mp").innerHTML=`<div class="mpv"><div class="mpb">${mpHead("Section "+esc(sec),1)}<p class="small muted" style="margin:2px 0">${esc(z?z[0]:"")} · ${tw?`<b style="color:var(--ink)">This pallet takes 2 spots: tap the 2 side by side</b> (${mpSel.length} of 2 picked).`:"pick the shelf and the bin."} You're looking at the rack face on.</p>
   <div class="rk" style="--zc:${z?z[1]:"#333"}"><div></div><div class="bl">Left</div><div class="bl">Middle</div><div class="bl">Right</div>
   ${lv.map(([l,lab])=>`<div class="lv">${lab}</div>${["L","M","R"].map(b=>{ const c=`${sec}-${l}-${b}`, k=n(c); return `<button type="button" data-mpcell="${c}" class="${isOn(c)?"on":""}">${l}-${b}<small>${k?k+" item"+(k>1?"s":""):"empty"}</small></button>`; }).join("")}`).join("")}</div>
   <div class="acts">${tw?`<button type="button" class="p" data-mpuse="1" ${mpSel.length===2?"":"disabled"}>Use these 2 spots</button>`:""}<button type="button" class="g" data-mpzone="${esc(sec)}">Just the section (${esc(sec)})</button></div></div></div>`; }
@@ -1411,7 +1431,7 @@ function editForm(it){
   ${k==="giveaway"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||CLIENTS[0], isOther=cur&&!known.includes(cur);
     return `<div class="grid2"><div><label for="fc">Client</label><select id="fc">${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${isOther?"selected":""}>Other client…</option></select>
     <input id="fco" placeholder="Client name" value="${isOther?esc(cur):""}" style="margin-top:6px" ${isOther?"":"hidden"}></div>`+`</div>`; })():""}
-  ${k==="build"||k==="box"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||"";
+  ${k==="build"||k==="box"||k==="pallet"?(()=>{ const known=[...new Set([...CLIENTS,...[...items.values()].map(i=>i.client).filter(Boolean)])], cur=it.client||"";
     return `<div><label for="fbc">Client</label><select id="fbc"><option value="">No client</option>${known.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("")}<option value="__other" ${cur&&!known.includes(cur)?"selected":""}>Other client…</option></select><input id="fbco" placeholder="Client name" value="${esc(cur&&!known.includes(cur)?cur:"")}" ${cur&&!known.includes(cur)?"":"hidden"} style="margin-top:6px"></div>`; })():""}
   ${k==="material"?`${fld("fn","Material name",it.name,"",'required placeholder="Baltic birch plywood, MDF, pine, steel square tube…"')}
   <div class="grid2"><div><label for="fmf">What form is it?</label><select id="fmf">${Object.entries(MFORMS).map(([a,b])=>`<option value="${a}" ${a===(it.mform||"sheet")?"selected":""}>${b}</option>`).join("")}</select></div>
@@ -1419,7 +1439,7 @@ function editForm(it){
     return fld("fth",mf==="sheet"?"Thickness":mf==="lumber"?"Size (nominal)":mf==="metal"?"Profile and gauge":"Thickness or profile",it.thick,"",'list="dlth" placeholder="Pick or type"')+dl("dlth",MTHICK[mf])+
       (mf==="sheet"?fld("fsz","Sheet size",it.size,"",'list="dlsz" placeholder="4\' x 8\'"')+dl("dlsz",MSIZE):fld("flen","Length",it.length,"",'list="dllen" placeholder="8\'"')+dl("dllen",MLEN)); })()}</div>`
   :fld("fn","Item name",it.name,"",'required placeholder="What people call it"')}
-  ${k==="build"?`<div><label for="fps">Pallet size</label><select id="fps">${[["4x4","4×4 pallet (1 spot)"],["4x8","4×8 pallet (2 spots side by side)"],["floor","Too big for the rack (floor)"],["none","Not on a pallet"]].map(([v,n])=>`<option value="${v}" ${(it.pallet||"4x4")===v?"selected":""}>${n}</option>`).join("")}</select></div>`:""}
+  ${k==="build"||k==="pallet"?`<div><label for="fps">Pallet size</label><select id="fps">${[["4x4","4×4 pallet (1 spot)"],["4x6","4×6 pallet (2 spots side by side)"],["4x8","4×8 pallet (2 spots side by side)"],["custom","Custom size (enter it below)"],...(k==="build"?[["floor","Too big for the rack (floor)"],["none","Not on a pallet"]]:[])].map(([v,n])=>`<option value="${v}" ${(it.pallet||"4x4")===v?"selected":""}>${n}</option>`).join("")}</select>${oversize({...it,kind:k})?`<p class="small" style="margin:4px 0 0"><span class="tag rep">OVERSIZE</span> Bigger than 4×8. It goes on the floor: BLD, OUT or RCV.</p>`:(it.pallet==="custom"?`<p class="small muted" style="margin:4px 0 0">Bigger than 4×8 (96 × 48 in) is marked OVERSIZE and goes on the floor.</p>`:"")}</div>`:""}
   ${spotPicker(it.loc||(k==="giveaway"?"GVY-1":""),k,it.loc2)}
   <div class="grid2"><div><label>Item tag</label><div class="tagro"><input type="hidden" id="ft" value="${esc(it.tag||"")}"><b>${esc(it.tag||nextTag(k))}</b><span class="small muted">${it.tag?"Set when it was added. It's on the printed label.":"Assigned automatically when you save"}</span></div></div>${k==="build"?fld("fj","Job number",it.job):""}
   
@@ -1428,8 +1448,8 @@ function editForm(it){
     return `<div><label>Festivals it's used for</label><div class="chips fchips">${fn.map(f=>`<label class="chk"><input type="checkbox" name="fbf" value="${esc(f)}" ${mine.includes(f)?"checked":""}> ${esc(f)}</label>`).join("")||`<span class="small muted">No festivals yet. Type them below.</span>`}</div>${fld("fbx2","Other festivals (comma between)","","",'placeholder="e.g. ACL, Lolla, SXSW"')}</div>`; })():""}
   ${k==="rental"?fld("fq","How many do you have?",it.qty,"number",'inputmode="numeric" placeholder="1"'):""}
   ${k==="build"?"":fld("flk","Order link (optional)",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://… where to buy more"')}
-  ${["build","box","rental","misc","giveaway"].includes(k)?`<div><label>Size for truck loading (optional, inches)</label><div class="grid3">${fld("fdl","Length (in)",it.dimL,"number",'inputmode="numeric" data-szp="fd" placeholder="'+(k==="build"?(it.pallet==="4x8"?96:48):k==="box"?48:"")+'"')}${fld("fdw","Width (in)",it.dimW,"number",'inputmode="numeric" data-szp="fd" placeholder="'+(k==="build"||k==="box"?48:"")+'"')}${fld("fdh","Height (in)",it.dimH,"number",'inputmode="numeric" data-szp="fd"')}</div><div class="szpv" id="fdpv">${it.dimL||it.dimW||it.dimH?szPv(it.dimL,it.dimW,it.dimH):"1 ft = 12 in"}</div><p class="small muted" style="margin:2px 0 8px">${k==="build"?"Leave blank to use the pallet size. ":k==="box"?"Leave blank to use 48 × 48. ":""}Height lets the Trucks screen check stacks and roof clearance.</p>
-  <div class="stkrow"><label class="chk"><input type="checkbox" id="fst" ${itStack(it.kind?it:{...it,kind:k})?"checked":""}> Can be stacked on a truck</label><span class="stkmax"${itStack(it.kind?it:{...it,kind:k})?"":" hidden"}><label for="fsm">Up to</label><input id="fsm" type="number" inputmode="numeric" min="2" max="9" value="${itStackMax(it.kind?it:{...it,kind:k})}"><span>high</span></span></div></div>`:""}
+  ${["build","box","pallet","rental","misc","giveaway"].includes(k)?(()=>{ const PS=k==="pallet"&&it.pallet!=="custom", CU=(k==="pallet"||k==="build")&&it.pallet==="custom", pd=PSZ[it.pallet||"4x4"]||[48,48]; return `<div><label>${CU?"Pallet size (inches)":"Size for truck loading ("+(k==="pallet"?"height":"optional")+", inches)"}</label><div class="${PS?"":"grid3"}">${PS?`<input type="hidden" id="fdl" value=""><input type="hidden" id="fdw" value="">`:fld("fdl","Length (in)",it.dimL,"number",'inputmode="numeric" data-szp="fd" placeholder="'+(k==="build"?pd[0]:k==="box"?48:"")+'"')+fld("fdw","Width (in)",it.dimW,"number",'inputmode="numeric" data-szp="fd" placeholder="'+(k==="build"||k==="box"?48:"")+'"')}${fld("fdh","Height (in)",it.dimH,"number",'inputmode="numeric" data-szp="fd"'+(PS?' placeholder="how tall it is loaded"':""))}</div><div class="szpv" id="fdpv">${it.dimL||it.dimW||it.dimH?szPv(it.dimL,it.dimW,it.dimH):"1 ft = 12 in"}</div><p class="small muted" style="margin:2px 0 8px">${CU?"Length and width are needed for a custom pallet. ":k==="build"?"Leave blank to use the pallet size. ":k==="box"?"Leave blank to use 48 × 48. ":""}Height lets the Trucks screen check stacks and roof clearance.</p>
+  <div class="stkrow"><label class="chk"><input type="checkbox" id="fst" ${itStack(it.kind?it:{...it,kind:k})?"checked":""}> Can be stacked on a truck</label><span class="stkmax"${itStack(it.kind?it:{...it,kind:k})?"":" hidden"}><label for="fsm">Up to</label><input id="fsm" type="number" inputmode="numeric" min="2" max="9" value="${itStackMax(it.kind?it:{...it,kind:k})}"><span>high</span></span></div></div>`; })():""}
   ${fld("fw","Keywords",it.keywords,"",'placeholder="words people might search for"')}
   <label for="fo">Notes</label><textarea id="fo" rows="2">${esc(it.notes||"")}</textarea>
   ${it.id?"":`<label class="chk"><input type="checkbox" id="fpl" checked> Print a QR label after saving</label>`}
@@ -1438,7 +1458,7 @@ function editForm(it){
   $("#fc")?.addEventListener("change",()=>{ const o=$("#fc").value==="__other"; $("#fco").hidden=!o; if(o) $("#fco").focus(); });
   $("#fmf")?.addEventListener("change",()=>{ const cur=readForm(it); if(!it.tag) delete cur.tag; cur.thick=""; editForm({...it,...cur,mform:$("#fmf").value}); });
   $("#fk").addEventListener("change",()=>{ const nk=$("#fk").value, cur=readForm(it); if(!it.tag) delete cur.tag; editForm({...it,...cur,kind:nk}); });
-  $("#fps")?.addEventListener("change",()=>{ if($("#fps").value!=="4x8"&&$("#fl2")) $("#fl2").value=""; });
+  $("#fps")?.addEventListener("change",()=>{ const cur=readForm(it); if(!it.tag) delete cur.tag; cur.loc2=""; editForm({...it,...cur,pallet:$("#fps").value}); });
   $("#fl").addEventListener("input",()=>{ if($("#fl2")) $("#fl2").value=""; const v=up($("#fl").value); $("[data-limbo]")?.classList.toggle("on",!v); $("#spv").innerHTML=v?(isBoxTag(v)?"📦 "+esc(v):label(v)):""; if($("#fbx")) $("#fbx").value=boxByTag(v)?v:""; const p=v.split("-"); SPOT.forEach(([id],i)=>{ const e=$("#"+id); e.value=[...e.options].some(o=>o.value===p[i])?p[i]:""; }); });
 }
 function readForm(base){
@@ -1446,7 +1466,7 @@ function readForm(base){
   if(v("ft")!==undefined) o.tag=(base&&base.tag)||nextTag(o.kind); if(v("fj")!==undefined) o.job=v("fj"); if(v("fc")!==undefined){o.client=v("fc")==="__other"?v("fco"):v("fc");o.campaign=v("fg");}
   if(v("fq")!==undefined){ o.qty=v("fq")===""?null:num(v("fq")); o.min=v("fm")===""?null:num(v("fm")); } if(v("fu")!==undefined) o.unit=v("fu"); if(v("fpc")!==undefined) o.perCase=v("fpc")===""?null:num(v("fpc"));
   if($("#fst")){ o.stackable=$("#fst").checked; o.stackMax=Math.min(9,Math.max(2,+$("#fsm").value||2)); } if(v("fdl")!==undefined){ o.dimL=v("fdl")===""?null:num(v("fdl")); o.dimW=v("fdw")===""?null:num(v("fdw")); o.dimH=v("fdh")===""?null:num(v("fdh")); } if(v("fbc")!==undefined) o.client=v("fbc")==="__other"?v("fbco"):v("fbc");
-  if(v("fps")!==undefined){ o.pallet=v("fps"); o.festivals=[...new Set([...[...document.querySelectorAll('input[name=fbf]:checked')].map(x=>x.value),...v("fbx2").split(",").map(x=>x.trim()).filter(Boolean)])]; o.loc2=o.pallet==="4x8"?(v("fl2")||nextBin(o.loc)):""; }
+  if(v("fps")!==undefined){ o.pallet=v("fps"); if(v("fbx2")!==undefined) o.festivals=[...new Set([...[...document.querySelectorAll('input[name=fbf]:checked')].map(x=>x.value),...v("fbx2").split(",").map(x=>x.trim()).filter(Boolean)])]; o.loc2=spots2(o)&&!isBoxTag(o.loc)?(v("fl2")||nextBin(o.loc)):""; }
   if(v("flk")!==undefined){ let l=v("flk"); if(l&&!/^https?:\/\//i.test(l)) l="https://"+l; o.link=l; }
   if(v("fm")===undefined) delete o.min;
   if(v("fmf")!==undefined){ o.mform=v("fmf"); o.thick=v("fth")||""; if(v("fsz")!==undefined){ o.size=v("fsz"); o.length=""; } if(v("flen")!==undefined){ o.length=v("flen"); o.size=""; } }
@@ -1458,7 +1478,7 @@ async function labelPng(it){
   const sp=spotTxt(it), sq=lfmt()==="sq2", tag=it.tag||it.id, z=ZONES[up(it.loc).split("-")[0]], col=z?z[1]:"#14212e", W=600, H=sq?600:400;
   const fit=(svg,x,y,w,h)=>svg.replace(/<svg\b([^>]*)>/,(m,a)=>`<svg${a.replace(/\s(width|height|x|y|preserveAspectRatio)="[^"]*"/g,"")} x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none">`);
   const qr=qrSvg(APP_URL+"#"+(it.tag?tag:"item-"+it.id));
-  const nm=String(it.name||""), N=sq?28:14, cut=nm.length>N?(nm.lastIndexOf(" ",N)>4?nm.lastIndexOf(" ",N):N):nm.length, l1=nm.slice(0,cut), rest=nm.slice(cut).trim(), l2=rest.length>N?rest.slice(0,N-1)+"…":rest;
+  const nm=String(it.name||""), N=sq?28:14, cut=nm.length>N?(nm.lastIndexOf(" ",N)>4?nm.lastIndexOf(" ",N):N):nm.length, PL=it.kind==="pallet"&&palLabel(it), l1=PL||nm.slice(0,cut), rest=PL?nm:nm.slice(cut).trim(), l2=rest.length>N?rest.slice(0,N-1)+"…":rest;
   const svg=sq?`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><g transform="translate(10 66) scale(.78)"><rect width="${W}" height="30" fill="${col}"/>
   <g font-family="Arial,Helvetica,sans-serif" fill="#111"><text x="30" y="70" font-size="20" letter-spacing="1" fill="#555">AVECMODE</text>
   <text x="300" y="106" font-size="34" font-weight="700" text-anchor="middle"${fitT(l1,34,520)}>${esc(l1)}</text>${l2?`<text x="300" y="144" font-size="34" font-weight="700" text-anchor="middle"${fitT(l2,34,520)}>${esc(l2)}</text>`:""}
@@ -1481,7 +1501,7 @@ async function saveLabelImage(it){
     const u=URL.createObjectURL(b), a=document.createElement("a"); a.href=u; a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
   }catch(e){ toast("Couldn't make the label image"); }
 }
-function spotTxt(it){ return it.loc?{k:isBoxTag(it.loc)?"In Ropak":"Stored at",v:it.loc}:{k:"Stored at",v:"LIMBO"}; }
+function spotTxt(it){ return it.loc?{k:isBoxTag(it.loc)?(/^K-/i.test(it.loc)?"On pallet":"In Ropak"):"Stored at",v:it.loc}:{k:"Stored at",v:"LIMBO"}; }
 const LPAD=1.3;
 async function printLabel(it){
   const tag=it.tag||it.id, f=lfmt(), sq=f==="sq2", vc=f==="vc500";
@@ -1494,7 +1514,7 @@ async function printLabel(it){
 function qtyPick(lab,max,val){ return `<div class="qp"><label for="a4">${lab} <span class="muted small">(${max} available)</span></label><div class="rstep"><button type="button" data-qp="-1" aria-label="One less">−</button><input id="a4" type="number" inputmode="numeric" min="1" max="${max}" value="${val}"><button type="button" data-qp="1" aria-label="One more">+</button><button type="button" data-qp="all">All ${max}</button></div></div>`; }
 function actForm(id,act){
   const it=items.get(id), box=$("#actform"); const sc=t=>`<button type="button" data-scanto="${t}">Scan</button>`;
-  const f={move:`<div class="inline">${fld("a1","Move to spot","","",'autocapitalize="characters" placeholder="RNT-C-2-L"')}${sc("a1")}</div>${it.kind!=="box"?`<button type="button" class="small" data-scanbox="a1" style="margin:4px 0">📦 Scan the Ropak it's going into</button>`:""}${it.loc?`<button type="button" class="g small" data-tolimbo="${esc(id)}">Or send it back to Limbo</button>`:""}`,
+  const f={move:`<div class="inline">${fld("a1","Move to spot","","",'autocapitalize="characters" placeholder="RNT-C-2-L"')}${sc("a1")}</div>${!isCont(it)?`<button type="button" class="small" data-scanbox="a1" style="margin:4px 0">📦 Scan the Ropak or pallet it's going on</button>`:""}${it.loc?`<button type="button" class="g small" data-tolimbo="${esc(id)}">Or send it back to Limbo</button>`:""}`,
     checkout:`${fld("a1","Job number or event","","",'list="jobsdl"')}<datalist id="jobsdl">${[...new Set([...items.values()].flatMap(x=>x.kind==="rental"?Object.keys(rOuts(x)):[]))].map(j=>`<option value="${esc(j)}">`).join("")}</datalist>${rTot(it)>1?qtyPick("How many going out",rAvail(it),1):""}`,
     checkin:`${(()=>{ const o=rOuts(it), js=Object.keys(o); return (js.length>1?`<div><label for="a3">Coming back from</label><select id="a3">${js.map(j=>`<option value="${esc(j)}">${esc(j)} (${o[j]} out)</option>`).join("")}</select></div>`:`<p class="small muted" style="margin:0 0 6px">Out on ${esc(js[0]||"")}</p><input type="hidden" id="a3" value="${esc(js[0]||"")}">`)+(rOutN(it)>1?qtyPick("How many came back",o[js[0]]||1,o[js[0]]||1):""); })()}
     <div class="inline">${fld("a1","Put back at",it.home||it.loc,"",'autocapitalize="characters"')}${sc("a1")}</div>`,
@@ -1543,6 +1563,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
     if(d<0&&num(it.qty)<=0) return toast("None left to take out"); const amt=d<0?Math.min(n,num(it.qty)):n; mv.disabled=true; pendQ[id]=d*amt; await commitQty(id); return; }
   const qpu=e.target.closest("[data-qput]"); if(qpu){ const f=qpu.closest("[data-qbox]"), bx=items.get(f.dataset.qbox), it=items.get(qpu.dataset.qput), inList=f.hasAttribute("data-qlist"); qpu.disabled=true;
     if(await saveItem({...it,loc:bx.tag},"move",{from:it.loc||"Limbo",to:bx.tag})){ toast(`${it.name} is now in ${bx.tag}`); if(inList){ rQOpen=bx.id; render(); } else openItem(bx.id); } else qpu.disabled=false; return; }
+  const psz=e.target.closest("[data-psz]"); if(psz){ pSz=psz.dataset.psz; render(); return; }
   const rqo=e.target.closest("[data-rqopen]"); if(rqo){ rQOpen=rqo.dataset.rqopen; render(); if(rQOpen) setTimeout(()=>document.querySelector(`[data-qlist][data-qbox="${rQOpen}"] [name=qn]`)?.focus(),50); return; }
   const bc=e.target.closest("[data-bclient]"); if(bc){ bClient=bc.dataset.bclient; render(); return; }
   const bf=e.target.closest("[data-bfest]"); if(bf){ bFest=bf.dataset.bfest; render(); return; }
@@ -1564,7 +1585,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   const to=e.target.closest("[data-takeout]"); if(to){ const c={...items.get(to.dataset.takeout)}, from=c.loc; c.loc=""; to.disabled=true; const bx=boxByTag(from); if(await saveItem(c,"move",{from,to:"Limbo"})){ toast(`Took ${c.name} out. It's in Limbo now.`); if(bx&&sheet) openItem(bx.id); } return; }
   const bs=e.target.closest("[data-boxscan]"); if(bs){ const bx=items.get(bs.dataset.boxscan); let n=0;
     const loop=()=>scan(async txt=>{ const r=resolve(txt); if(!r||!r.item){ toast("That code isn't a known item"); return setTimeout(loop,900); }
-      if(r.item.id===bx.id){ toast("That's this Ropak's own label"); return setTimeout(loop,900); } if(r.item.kind==="box"){ toast("Can't put a Ropak inside a Ropak"); return setTimeout(loop,900); }
+      if(r.item.id===bx.id){ toast(`That's this ${cName(bx)}'s own label`); return setTimeout(loop,900); } if(isCont(r.item)){ toast("Can't put a Ropak or pallet inside another one"); return setTimeout(loop,900); }
       const c={...r.item}, from=c.loc; c.loc=bx.tag; if(c.kind==="rental"&&rOutN(c)<1) c.home=bx.tag; if(await saveItem(c,"move",{from,to:bx.tag})){ n++; toast(`✓ ${c.name} is in ${bx.tag} (${n} added). Scan the next one, or Cancel when done.`); }
       setTimeout(loop,900); });
     const prev=stopScan; loop(); const ob=new MutationObserver(()=>{ if(!document.querySelector(".scanbox")){ ob.disconnect(); setTimeout(()=>{ if(!document.querySelector(".scanbox")) openItem(bx.id); },1000); } }); setTimeout(()=>ob.observe(document.body,{childList:true}),500); return; }
@@ -1594,8 +1615,8 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   if(t.dataset.spot) return openSpot(t.dataset.spot);
   if(t.dataset.kind!=null){ kindF=t.dataset.kind; return render(); }
   if(t.dataset.newat) return editForm({loc:t.dataset.newat,kind:t.dataset.newat.startsWith("RNT")?"rental":t.dataset.newat.startsWith("GVY")?"giveaway":"material"});
-  if(t.dataset.scanbox){ return scan(txt=>{ const r=resolve(txt), b=r&&r.item&&r.item.kind==="box"?r.item:boxByTag(txt.split("#").pop()); if(!b) return toast("That's not a Ropak label. Scan the QR on the Ropak.");
-    const el=$("#"+t.dataset.scanbox); el.value=b.tag; el.dispatchEvent(new Event("input",{bubbles:true})); document.querySelectorAll(".spot select:not(#fbx)").forEach(x=>x.value=""); toast(`Going into 📦 ${b.tag}${b.loc?" at "+b.loc:""}`); }); }
+  if(t.dataset.scanbox){ return scan(txt=>{ const r=resolve(txt), b=r&&r.item&&isCont(r.item)?r.item:boxByTag(txt.split("#").pop()); if(!b) return toast("That's not a Ropak or pallet label. Scan the QR on it.");
+    const el=$("#"+t.dataset.scanbox); el.value=b.tag; el.dispatchEvent(new Event("input",{bubbles:true})); document.querySelectorAll(".spot select:not(#fbx)").forEach(x=>x.value=""); toast(`Going ${b.kind==="pallet"?"on":"into"} ${cIcon(b)} ${b.tag}${b.loc?" at "+b.loc:""}`); }); }
   if(t.dataset.scanto){ const id=t.dataset.scanto; return scan(txt=>{ const r=resolve(txt); const el=$("#"+id); el.value=r&&r.spot?r.spot:up(txt.split("#").pop()); el.dispatchEvent(new Event("input",{bubbles:true})); }); }
   if(t.dataset.cancel){ $("#actform").innerHTML=""; return; }
   const id=t.closest("[data-item]")?.dataset.item;
@@ -1615,7 +1636,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   if(a==="newsupply") return supForm();
   if(a==="newconsum") return supForm(null,"consum");
   if(a==="newfil") return filForm();
-  if(a==="newbuild") return editForm({kind:"build"}); if(a==="newropak") return editForm({kind:"box"});
+  if(a==="newbuild") return editForm({kind:"build"}); if(a==="newropak") return editForm({kind:"box"}); if(a==="newpallet") return editForm({kind:"pallet",pallet:"4x4"});
   if(a==="newp3") return p3Form();
   if(a==="newsup3") return supForm(null,"sup3d");
   if(a==="newscrew") return screwForm();
@@ -1623,10 +1644,10 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   if(a==="inksetup"){ t.disabled=true; return inkSetup(); }
   if(a==="vinylroll") return rollWhich();
   if(a==="whatsin") return scan(txt=>{ const r=resolve(txt); if(!r) return toast("Couldn't read that code");
-    if(r.spot) return openSpot(r.spot); if(r.item) return r.item.kind==="box"||!spotOf(r.item)?openItem(r.item.id):openSpot(spotOf(r.item)); toast("That code isn't a spot label"); });
+    if(r.spot) return openSpot(r.spot); if(r.item) return isCont(r.item)||!spotOf(r.item)?openItem(r.item.id):openSpot(spotOf(r.item)); toast("That code isn't a spot label"); });
   if(a==="printlabel") return printLabel(items.get(id));
   if(a==="labelimg") return saveLabelImage(items.get(id));
-  if(a==="del"){ if(t.dataset.sure) return delItem(items.get(id)); t.dataset.sure=1; const di=items.get(id), nIn=di&&di.kind==="box"?contents(di).length:0; t.textContent=nIn?`Tap again: delete, and move its ${nIn} item${nIn===1?"":"s"} to Limbo`:"Tap again to delete"; return; }
+  if(a==="del"){ if(t.dataset.sure) return delItem(items.get(id)); t.dataset.sure=1; const di=items.get(id), nIn=di&&isCont(di)?contents(di).length:0; t.textContent=nIn?`Tap again: delete, and move its ${nIn} item${nIn===1?"":"s"} to Limbo`:"Tap again to delete"; return; }
   if(a==="dllabels"){ const c=labelCodes(); if(!c.length) return toast("No labels to make"); return download("spot-labels.html",sheetHtml("Spot labels",c.map(k=>[k]))); }
   if(a==="dltags"){ const r=[...items.values()].filter(i=>i.kind==="rental"&&i.tag).sort((a,b)=>a.tag.localeCompare(b.tag)); if(!r.length) return toast("No rentals with tags yet"); return download("rental-tags.html",sheetHtml("Rental tags",r.map(i=>[i.tag,i.name]))); }
   if(a==="import") return importRows();
@@ -1661,16 +1682,19 @@ document.addEventListener("change", async e=>{ if(e.target.id==="r2"){ $("#r2n")
     for(const pk of (d.packs||[])){ if(pk&&pk.id&&!packs.has(pk.id)&&!fests.has(pk.id)&&!snacks.has(pk.id)&&!trucks.has(pk.id)){ const {id,...rest}=pk; try{ await db.collection("packs").doc(id).set(JSON.parse(JSON.stringify(rest))); }catch(_){} } }
     render(); return toast(`Restored ${n} items. Items already in the app were left as they are.`); } if(e.target.id==="fbx"){ const v=e.target.value, fl=$("#fl"); fl.value=v; $("[data-limbo]")?.classList.toggle("on",!v); $("#spv").innerHTML=v?"📦 "+esc(v):""; document.querySelectorAll(".spot select:not(#fbx)").forEach(x=>x.value=""); return; } if(e.target.id==="lfmt"){ localStorage.setItem("lfmt",e.target.value); toast("Label printer saved on this device"); return; } if(e.target.id==="impf"&&e.target.files[0]){ $("#imp").value=await e.target.files[0].text(); toast("File loaded. Tap Import rows."); } });
 document.addEventListener("input", e=>{ const qf=e.target.closest("[data-qbox]"); if(qf&&(e.target.name==="qn"||e.target.id==="qn")){ const bx=items.get(qf.dataset.qbox), w=e.target.value.trim().toLowerCase().split(/\s+/).filter(x=>x.length>1), box=qf.querySelector(".qsug");
-    const hits=w.length?[...items.values()].filter(i=>i.id!==bx.id&&i.kind!=="box"&&up(i.loc)!==up(bx.tag)&&w.every(x=>hay(i).includes(x))).slice(0,4):[];
-    box.innerHTML=hits.length?`<div class="small muted" style="margin:8px 0 4px">Already in the inventory? Put that one in instead of adding a duplicate:</div>`+hits.map(i=>{ const b2=boxOf(i); return `<div class="qs"><div><b>${esc(i.name)}</b><div class="small muted">${esc(KINDS[i.kind]||"")}${i.tag?" · "+esc(i.tag):""} · ${b2?"in 📦 "+esc(b2.tag):i.loc?"at "+esc(i.loc):"in Limbo"}</div></div><button type="button" class="small p" data-qput="${esc(i.id)}">Put in ${esc(bx.tag)}</button></div>`; }).join(""):""; return; } if(e.target.id==="rq"){ rQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#rq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bq"){ bQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#bq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="p3q"){ p3Q=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#p3q"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="mq"){ matQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#mq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
+    const hits=w.length?[...items.values()].filter(i=>i.id!==bx.id&&!isCont(i)&&up(i.loc)!==up(bx.tag)&&w.every(x=>hay(i).includes(x))).slice(0,4):[];
+    box.innerHTML=hits.length?`<div class="small muted" style="margin:8px 0 4px">Already in the inventory? Put that one in instead of adding a duplicate:</div>`+hits.map(i=>{ const b2=boxOf(i); return `<div class="qs"><div><b>${esc(i.name)}</b><div class="small muted">${esc(KINDS[i.kind]||"")}${i.tag?" · "+esc(i.tag):""} · ${b2?"in 📦 "+esc(b2.tag):i.loc?"at "+esc(i.loc):"in Limbo"}</div></div><button type="button" class="small p" data-qput="${esc(i.id)}">Put in ${esc(bx.tag)}</button></div>`; }).join(""):""; return; } if(e.target.id==="rq"){ rQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#rq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="pq"){ pQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#pq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bq"){ bQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#bq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="p3q"){ p3Q=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#p3q"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="mq"){ matQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#mq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="vq"){ vinylQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#vq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="bxq"){ const bxid=e.target.dataset.bx, bx=items.get(bxid), q=e.target.value.trim(); $("#bxr").innerHTML=q?search(q).filter(i=>i.kind!=="box"&&up(i.loc)!==up(bx.tag)).slice(0,8).map(i=>`<div class="lim">${rowHtml(i)}<button class="p" data-boxadd="${esc(i.id)}" data-bx2="${esc(bxid)}">Add</button></div>`).join("")||`<p class="small muted">No matches</p>`:""; return; } if(e.target.id==="lq"){ limboQ=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#lq"); n.focus(); n.setSelectionRange(pos,pos); return; } if(e.target.id==="ps"){ const i=e.target.dataset.li, r=e.target.value.trim()?search(e.target.value).slice(0,10):[]; $("#psr").innerHTML=r.map(it=>`<div class="row" tabindex="0" data-pickit="${esc(it.id)}" data-li="${i}"><div><div class="nm">${esc(it.name)}</div><div class="sub">${esc(KINDS[it.kind])}</div></div>${label(it.loc)}</div>`).join(""); return; } if(e.target.id==="q"){ q=e.target.value; $("#res").innerHTML=resList(search(q)); } if(view==="setup"&&/^l[zblpx]$/.test(e.target.id)) previewLabels(); });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target;
   if(f.id==="ef"){ const prev=f.dataset.id?items.get(f.dataset.id):null, o=readForm(prev||{}); if(!o.name) return toast("Give it a name");
+    if(o.pallet==="custom"&&(o.kind==="pallet"||o.kind==="build")&&!(o.dimL&&o.dimW)) return toast("Enter the length and width of the custom pallet, in inches");
+    if(o.kind==="pallet"&&isBoxTag(o.loc)) return toast("A pallet can't go inside a Ropak or on another pallet");
+    if((o.kind==="pallet"||o.kind==="build")&&oversize(o)&&o.loc&&!isFloor(o.loc)) return toast(`OVERSIZE (${palLabel(o).replace("OVERSIZE ","")}) goes on the floor: BLD, OUT or RCV. Pick a floor spot or Limbo.`);
     if((o.dimL||o.dimW||o.dimH)&&!szOk(f,(()=>{ const a=Math.max(+o.dimL||0,+o.dimW||0); if((o.dimL||o.dimW)&&a<12) return `Length/width under a foot (${a}″). Sizes are in inches, so ${a} ft would be ${a*12}.`; if(o.dimH&&o.dimH<6) return `Height is only ${o.dimH}″. Sizes are in inches.`; if(a>53*12) return `${fmtFt(a/12)} is longer than any truck. Double-check the inches.`; return ""; })())) return;
     if(o.tag){ for(const x of items.values()) if(up(x.tag)===o.tag&&(!prev||x.id!==prev.id)) return toast(o.tag+" is already used by "+x.name); }
     const wantPrint=!prev&&$("#fpl")?.checked;
     const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
-    if(prev&&prev.kind==="box"&&prev.tag&&up(prev.tag)!==up(o.tag||"")){ const old=up(prev.tag); for(const c of [...items.values()].filter(x=>up(x.loc)===old)) await saveItem({...c,loc:o.tag||""},"move",{from:old,to:o.tag||"Limbo"}); }
+    if(prev&&isCont(prev)&&prev.tag&&up(prev.tag)!==up(o.tag||"")){ const old=up(prev.tag); for(const c of [...items.values()].filter(x=>up(x.loc)===old)) await saveItem({...c,loc:o.tag||""},"move",{from:old,to:o.tag||"Limbo"}); }
     const it={...(prev||{}),...o,id}; if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
     if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(id); if(wantPrint) printLabel(items.get(id)); } }
   if(f.id==="ffm"){ const name=$("#ffn").value.trim(); if(!name) return toast("Give the festival a name");
