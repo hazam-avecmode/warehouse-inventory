@@ -39,7 +39,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weigh
 .tabs{max-width:760px;margin:auto;display:flex;justify-content:safe center;overflow-x:auto;padding:0 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs a{flex:none;color:var(--skyink);text-decoration:none;padding:12px 12px 10px;font-weight:600;opacity:.8;border-bottom:3px solid transparent}
 .tabs a.on{opacity:1;border-color:var(--skyink)}
-.subtabs{max-width:760px;margin:auto;display:flex;gap:8px;justify-content:safe center;overflow-x:auto;padding:8px 12px 10px;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}.subtabs:empty{display:none}
+.subtabs{max-width:760px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px 12px 10px;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}.subtabs:empty{display:none}
 .subtabs a{flex:none;color:var(--skyink);text-decoration:none;padding:7px 14px;border-radius:99px;background:#ffffff66;font-weight:600;font-size:15px}.subtabs a.on{background:var(--skyink);color:#fff}
 @media(min-width:700px){.tabs{flex-wrap:wrap;max-width:1000px;overflow:visible;justify-content:center}.tabs a{padding:10px 11px 8px}}
 @media(max-width:699px){.tabs{justify-content:space-between;padding:0 4px}.tabs a{padding:12px 6px 10px;font-size:15px}.tabs a .cnt{font-size:11px}}
@@ -178,7 +178,7 @@ function nextBin(code){ const p=up(code||"").split("-"); if(p.length!==4) return
 const spotsOf=it=>[spotOf(it),up(it.loc2||"")].filter(Boolean);
 function locHtml(it,big){ const b=boxOf(it); if(!b&&it.loc2) return label(it.loc,big)+`<div class="small muted" style="margin-top:2px">+ ${esc(it.loc2)} (4×8)</div>`; return b?`<span class="boxchip" data-open="${esc(b.id)}">📦 ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
 const TABS = [["limbo","Limbo"],["map","Map"],["builds","Builds"],["clients","Clients"],["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
-const GROUPS=[["storage","Storage",[["limbo","Limbo"],["builds","Builds"],["ropaks","Ropaks"],["rentals","Rentals"],["giveaways","Giveaways"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["pack","Packing"]]],["more","More",[["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
+const GROUPS=[["storage","Storage",[["limbo","Limbo"],["ropaks","Ropaks"],["rentals","Rentals"],["giveaways","Giveaways"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["builds","Builds"],["pack","Packing"]]],["more","More",[["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
 const groupOf=v=>GROUPS.find(g=>g[2].some(([k])=>k===v));
 function lastSub(g){ try{ const v=localStorage.getItem("sub-"+g[0]); if(g[2].some(([k])=>k===v)) return v; }catch(_){} return g[2][0][0]; }
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
