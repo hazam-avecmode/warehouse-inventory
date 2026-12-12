@@ -196,7 +196,7 @@ function matSpec(it){ if(it.kind!=="material"||!it.mform) return ""; return [MFO
 const CLIENTS = ["Tito's","Verdadero","Aguasol"];
 const GUNITS = ["units","bundles","cases","boxes","kits","packs","bags","pallets"];
 const gUnit = it => it.unit || (it.kind==="giveaway" ? "units" : it.kind==="psheet" ? "sheets" : it.kind==="ink" ? "on hand" : it.mform==="sheet" ? "sheets" : it.mform==="lumber"||it.mform==="metal" ? "pcs" : "on hand");
-const FORM_KINDS = ["rental","material","giveaway","build","misc","box","pallet"];
+const FORM_KINDS = ["rental","material","giveaway","misc","box","pallet"]; /* builds are pallets now; old builds still open in their own kind */
 const TAGP = {rental:"R",material:"M",part:"M",giveaway:"G",build:"F",box:"P",pallet:"K",misc:"M"};
 /* Ropaks: an item whose loc is a Ropak's tag is inside that Ropak; the Ropak's own loc is the rack spot */
 let _ct=null; const contTags=()=>_ct||(_ct=new Set([...items.values()].filter(isCont).map(i=>up(i.tag||"")).filter(Boolean)));
@@ -384,7 +384,7 @@ function findRow(i){ const b=boxOf(i), m=b?boxQty(i):""; return m?`<div class="g
 function vFind(){
   const list=search(q);
   return `<div class="search"><input id="q" type="search" placeholder="Search, or scan with a USB scanner" autocomplete="off" aria-label="Search items"><button class="p" data-act="scan">Scan</button></div>
-  <div class="chips"><button class="${!kindF?"on":""}" data-kind="">All</button>${Object.entries(KINDS).filter(([k])=>["rental","material","giveaway","build","box","pallet","misc"].includes(k)).map(([k,n])=>`<button class="${kindF===k?"on":""}" data-kind="${k}">${n}</button>`).join("")}</div>
+  <div class="chips"><button class="${!kindF?"on":""}" data-kind="">All</button>${Object.entries(KINDS).filter(([k])=>["rental","material","giveaway","box","pallet","misc"].includes(k)||k==="build"&&[...items.values()].some(i=>i.kind==="build")).map(([k,n])=>`<button class="${kindF===k?"on":""}" data-kind="${k}">${n}</button>`).join("")}</div>
   <div id="res">${resList(list)}</div>`;
 }
 function summaryHtml(){
@@ -643,7 +643,7 @@ let pQ="", pSz="", pT="";
 function vCont(kind){
   const P=kind==="pallet", Q=P?pQ:rQ, N=P?"pallet":"Ropak", I=P?"🟫":"📦";
   const A=[...items.values()].filter(i=>i.kind===kind||P&&i.kind==="build").sort((a,b)=>String(a.tag).localeCompare(String(b.tag))), q=Q.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
-  const B=i=>i.kind==="build", L=A.filter(b=>(!P||((!pSz||palKey(b)===pSz)&&(!pT||b.kind===pT)&&(!bFest||(b.festivals||[]).includes(bFest))))&&(!q||words.every(w=>(hay(b)+" "+contents(b).map(hay).join(" ")).includes(w))));
+  const B=i=>i.kind==="build", L=A.filter(b=>(!P||((!pSz||palKey(b)===pSz)&&(!pT||!A.some(B)||b.kind===pT)&&(!bFest||(b.festivals||[]).includes(bFest))))&&(!q||words.every(w=>(hay(b)+" "+contents(b).map(hay).join(" ")).includes(w))));
   const g={}; L.forEach(b=>(g[b.client||"No client"] ||= []).push(b));
   const qn=x=>x.name+(x.qty>1?" ×"+x.qty:"");
   const brow=b=>{ if(B(b)) return `<div class="rcard"><div class="row" tabindex="0" data-open="${esc(b.id)}"><div><div class="nm">🛠️ ${esc(b.name)} <span class="tag${oversize(b)?" rep":""}">${esc(b.pallet==="none"?"No pallet":b.pallet==="floor"?"Floor":palLabel(b))}</span> <span class="tag">Build · ${esc(b.status||"In progress")}</span></div><div class="sub">${[b.loc?"At "+b.loc+(b.loc2?" + "+b.loc2:""):"No spot (Limbo)",(b.festivals||[]).join(", ")].filter(Boolean).map(esc).join(" · ")}</div>${(b.repairs||[]).length?`<div style="margin-top:4px"><span class="tag rep">🔧 ${b.repairs.length} repair${b.repairs.length>1?"s":""}</span></div>`:""}</div></div></div>`;
@@ -1653,7 +1653,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   if(a==="newsupply") return supForm();
   if(a==="newconsum") return supForm(null,"consum");
   if(a==="newfil") return filForm();
-  if(a==="newbuild") return editForm({kind:"build"}); if(a==="newropak") return editForm({kind:"box"}); if(a==="newpallet") return editForm({kind:"pallet",pallet:"4x4"});
+  if(a==="newbuild") return editForm({kind:"pallet",pallet:"4x4"}); if(a==="newropak") return editForm({kind:"box"}); if(a==="newpallet") return editForm({kind:"pallet",pallet:"4x4"});
   if(a==="newp3") return p3Form();
   if(a==="newsup3") return supForm(null,"sup3d");
   if(a==="newscrew") return screwForm();
@@ -1680,7 +1680,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
     const data={app:"avecmode-inventory",version:1,at:new Date().toISOString(),items:[...items.values()],packs:[...packs.values(),...fests.values(),...snacks.values(),...trucks.values()]};
     const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})), el=document.createElement("a"); el.href=u; el.download=`avecmode-backup-before-pallets-${new Date().toISOString().slice(0,10)}.json`; document.body.append(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
     let n=0; for(const b of bl){ if(await saveItem({...b,kind:"pallet",tag:b.tag||nextTag("pallet"),pallet:b.pallet||"4x4",status:b.status||"In progress"},null)) n++; }
-    await addLog({act:"edit",name:`Converted ${n} build${n===1?"":"s"} into pallets`}); pT=""; render(); return toast(`Backup downloaded. ${n} of ${bl.length} builds are now pallets.`); }
+    await addLog({act:"supply",name:"Builds",note:`converted into pallets (${n})`}); pT=""; render(); return toast(`Backup downloaded. ${n} of ${bl.length} builds are now pallets.`); }
   if(a==="backup"){ const data={app:"avecmode-inventory",version:1,at:new Date().toISOString(),items:[...items.values()],packs:[...packs.values(),...fests.values(),...snacks.values(),...trucks.values()]};
     const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})), el=document.createElement("a"); el.href=u; el.download=`avecmode-backup-${new Date().toISOString().slice(0,10)}.json`; document.body.append(el); el.click(); el.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); return; }
   if(a==="copycsv"){ try{ await navigator.clipboard.writeText(toCSV()); toast("Copied. Paste into a spreadsheet."); }catch(_){ toast("Copy was blocked"); } return; }
@@ -1723,7 +1723,7 @@ document.addEventListener("submit", async e=>{
     const wantPrint=!prev&&$("#fpl")?.checked;
     const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
     if(prev&&isCont(prev)&&prev.tag&&up(prev.tag)!==up(o.tag||"")){ const old=up(prev.tag); for(const c of [...items.values()].filter(x=>up(x.loc)===old)) await saveItem({...c,loc:o.tag||""},"move",{from:old,to:o.tag||"Limbo"}); }
-    const it={...(prev||{}),...o,id}; if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
+    const it={...(prev||{}),...o,id}; if(!isPal(it)){ delete it.pallet; it.loc2=""; } if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
     if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(id); if(wantPrint) printLabel(items.get(id)); } }
   if(f.id==="ffm"){ const name=$("#ffn").value.trim(); if(!name) return toast("Give the festival a name");
     const prev=f.dataset.id?fests.get(f.dataset.id):null, lines=[...f.querySelectorAll("[data-fq]")].map(i=>({item:i.dataset.fq,qty:num(i.value),sent:false})).filter(l=>l.qty>0);
