@@ -44,6 +44,8 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weigh
 @media(min-width:700px){.tabs{flex-wrap:wrap;max-width:1000px;overflow:visible;justify-content:center}.tabs a{padding:10px 11px 8px}}
 @media(max-width:699px){.subtabs{gap:6px;padding:8px 6px 10px}.subtabs a{padding:7px 11px;font-size:14px}.tabs{justify-content:space-between;padding:0 4px}.tabs a{padding:12px 6px 10px;font-size:15px}.tabs a .cnt{font-size:11px}}
 main{max-width:760px;margin:auto;padding:16px 16px 80px}main.wide{max-width:1400px}@media(max-width:759px){body.tkmode .top{position:static}}
+html.tkmode,html.tkmode body{overscroll-behavior-y:contain} /* no pull-to-refresh while dragging on the truck deck */
+.tkchip{touch-action:pan-x} #tksvg [data-pc]{touch-action:none}
 .search{display:flex;gap:8px;background:var(--bg);padding:6px 0 10px}
 .search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
 .search button{min-height:54px}
@@ -371,8 +373,8 @@ function render(){ _ct=null;
   if(cg) try{ localStorage.setItem("sub-"+cg[0],view); }catch(_){}
   $("#tabs").innerHTML=GROUPS.map(g=>`<a href="#" data-tab="${lastSub(g)}" class="${cg===g?"on":""}">${g[1]}${cnt(g[2].reduce((n,[k])=>n+(badge[k]||0),0))}</a>`).join("");
   $("#subtabs").innerHTML=cg&&cg[2].length>1?cg[2].map(([k,n])=>`<a href="#" data-tab="${k}" class="${view===k?"on":""}">${n}${cnt(badge[k])}</a>`).join(""):"";
-  setTimeout(()=>$("#subtabs a.on")?.scrollIntoView({block:"nearest",inline:"center"}),0);
-  const m=$("#main"); m.classList.toggle("wide",view==="trucks"&&!!curTruck); document.body.classList.toggle("tkmode",view==="trucks"&&!!curTruck);
+  setTimeout(()=>{ const st=$("#subtabs"), a=st&&st.querySelector("a.on"); if(a&&st.scrollWidth>st.clientWidth) { const r=a.getBoundingClientRect(), R=st.getBoundingClientRect(); st.scrollLeft+=r.left-R.left-(st.clientWidth-r.width)/2; } },0); /* only scroll the tab strip sideways; scrollIntoView also moved the page and made the truck deck jump */
+  const m=$("#main"); m.classList.toggle("wide",view==="trucks"&&!!curTruck); document.body.classList.toggle("tkmode",view==="trucks"&&!!curTruck); document.documentElement.classList.toggle("tkmode",view==="trucks"&&!!curTruck);
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
   m.innerHTML = ({trucks:vTrucks,snacks:vSnacks,ropaks:()=>vCont("box"),pallets:()=>vCont("pallet"),clients:vClients,builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
@@ -962,7 +964,7 @@ const ZDESC={WLD:"Northwest corner. Welding and metal fab. No wood or cardboard 
 let packs=new Map(), fests=new Map(), snacks=new Map(), curPack=null;
 /* ---------- trucks: load plans ---------- */
 const TRUCKS={flat53:{n:"53 ft flatbed",L:53,W:8.5,H:8.5},hotshot:{n:"Hot shot 40 ft",L:40,W:8.5,H:10},box24:{n:"24 ft box truck",L:24,W:7.67,H:8},pm:{n:"ProMaster 2500 (159\" high roof)",L:13,W:6.3,H:6.3,wells:[[8.2,0,2.9,0.57],[8.2,5.73,2.9,0.57]]},custom:{n:"Custom size",L:20,W:8,H:8}};
-let trucks=new Map(), curTruck=null, tkSel=null, tkPick=null, tkQ="", tkDrag=null;
+let trucks=new Map(), curTruck=null, tkSel=null, tkPick=null, tkQ="", tkDrag=null, tkDragEnd=0;
 const TKC=["#9dc3e6","#ffd966","#a9d18e","#f4b183","#c9b6e4","#f8cbad","#b4e0dc","#e2c79b"];
 const tkCol=s=>{ let h=0; for(const c of String(s)) h=(h*31+c.charCodeAt(0))>>>0; return TKC[h%TKC.length]; };
 function tkDef(p){ const d=TRUCKS[p.truck]||TRUCKS.hotshot; return {...d,L:+p.L||d.L,W:+p.W||d.W,H:+p.H||d.H}; }
@@ -1141,7 +1143,7 @@ document.addEventListener("submit",async e=>{ if(e.target.id!=="tksz") return; e
 document.addEventListener("click",async e=>{
   const tf=e.target.closest("[data-tkfrom]"); if(tf){ curTruck=null; setView("trucks"); const s=$("#tkp"); if(s) s.value=tf.dataset.tkfrom; return; }
   const o=e.target.closest("[data-tkopen]"); if(o){ curTruck=o.dataset.tkopen; tkSel=tkPick=null; tkQ=""; render(); window.scrollTo(0,0); return; }
-  const ch=e.target.closest("[data-tkpick]"); if(ch){ const p=trucks.get(curTruck), pc=p.pieces.find(x=>x.id===ch.dataset.tkpick); if(!pc) return; if(tkDrag&&tkDrag.moved) return; if(!pc.l){ tkSizeSheet(p,pc); return; } tkPick=tkPick===pc.id?null:pc.id; tkSel=null; render(); return; }
+  const ch=e.target.closest("[data-tkpick]"); if(ch){ const p=trucks.get(curTruck), pc=p.pieces.find(x=>x.id===ch.dataset.tkpick); if(!pc) return; if(tkDrag&&tkDrag.moved||Date.now()-tkDragEnd<500) return; if(!pc.l){ tkSizeSheet(p,pc); return; } tkPick=tkPick===pc.id?null:pc.id; tkSel=null; render(); return; }
   const b=e.target.closest("[data-tk]"); if(!b) return; const a=b.dataset.tk, p=curTruck&&trucks.get(curTruck);
   if(a==="new"){ const pk=$("#tkp").value; if(!pk) return toast("Make a packing list first"); const t=$("#tkt").value, n=$("#tkn").value.trim(), cnt=[...trucks.values()].filter(x=>x.pack===pk).length;
     const np={id:rid(),type:"truck",pack:pk,truck:t,name:n||`${packs.get(pk)?.name||"Event"} · Truck ${cnt+1}`,pieces:[],at:Date.now(),by:me};
@@ -1164,18 +1166,18 @@ document.addEventListener("click",async e=>{
 document.addEventListener("pointerdown",e=>{ if(view!=="trucks"||!curTruck) return; const p=trucks.get(curTruck); if(!p) return;
   const g=e.target.closest("#tksvg [data-pc]"), ch=e.target.closest("[data-tkpick]");
   if(g){ e.preventDefault(); tkDrag={kind:"pc",id:g.dataset.pc,x0:e.clientX,y0:e.clientY,sy0:window.scrollY,moved:false,g}; return; }
-  if(ch&&e.pointerType==="mouse"){ tkDrag={kind:"chip",id:ch.dataset.tkpick,x0:e.clientX,y0:e.clientY,moved:false}; return; }
+  if(ch){ tkDrag={kind:"chip",id:ch.dataset.tkpick,x0:e.clientX,y0:e.clientY,moved:false}; return; }
   if(e.target.closest("#tksvg")&&tkPick){ const pt=tkPt(e), pc=p.pieces.find(x=>x.id===tkPick); if(pt&&pc&&tkPlace(p,pc,pt)){ tkPick=null; tkSel=null; tkSave(p); } } });
 document.addEventListener("pointermove",e=>{ if(!tkDrag) return; const dx=e.clientX-tkDrag.x0, dy=e.clientY-tkDrag.y0; if(!tkDrag.moved&&Math.hypot(dx,dy)<6) return; tkDrag.moved=true; e.preventDefault();
   if(tkDrag.kind==="pc"){ const tr=$(".tktray.fixed"), bot=tr?tr.getBoundingClientRect().top:innerHeight; if(e.clientY>bot-50) window.scrollBy(0,14); else if(e.clientY<60) window.scrollBy(0,-14); const sdy=dy+window.scrollY-tkDrag.sy0; tkDrag.g.setAttribute("transform",`translate(${dx} ${sdy})`); tkDrag.g.style.opacity=.8; }
-  else{ let gh=$("#tkghost"); if(!gh){ gh=document.createElement("div"); gh.id="tkghost"; gh.className="tkghost"; const pc=trucks.get(curTruck).pieces.find(x=>x.id===tkDrag.id); gh.textContent=pc?pc.name:""; document.body.append(gh); } gh.style.left=e.clientX+8+"px"; gh.style.top=e.clientY+8+"px"; } },{passive:false});
+  else{ const tr=$(".tktray.fixed"), top=tr?tr.getBoundingClientRect().top:innerHeight; if(e.clientY<top-10&&e.clientY>top-60) window.scrollBy(0,14); else if(e.clientY<60) window.scrollBy(0,-14); let gh=$("#tkghost"); if(!gh){ gh=document.createElement("div"); gh.id="tkghost"; gh.className="tkghost"; const pc=trucks.get(curTruck).pieces.find(x=>x.id===tkDrag.id); gh.textContent=pc?pc.name:""; document.body.append(gh); } gh.style.left=e.clientX+8+"px"; gh.style.top=e.clientY+8+"px"; } },{passive:false});
 document.addEventListener("pointerup",e=>{ const d=tkDrag; if(!d) return; $("#tkghost")?.remove(); const p=trucks.get(curTruck); if(!p){ tkDrag=null; return; } const pc=p.pieces.find(x=>x.id===d.id);
   if(d.kind==="pc"){ tkDrag=null; if(!d.moved){ if(tkPick){ const pt=tkPt(e), np=p.pieces.find(x=>x.id===tkPick); if(pt&&np&&tkPlace(p,np,pt)){ tkPick=null; tkSel=null; tkSave(p); } return; } tkSel=tkSel===d.id?null:d.id; render(); return; }
     if(!pc){ render(); return; } const s=$("#tksvg"), F=+s.dataset.f, vert=!!s.dataset.vert, sy=window.scrollY-(d.sy0||0), du=(vert?e.clientY-d.y0+sy:e.clientX-d.x0)/F, dv=(vert?e.clientX-d.x0:e.clientY-d.y0+sy)/F;
     tkPlace(p,pc,{u:pc.x+tkA(pc)/2+du,v:pc.y+tkB(pc)/2+dv}); tkSel=pc.on?null:pc.id; tkSave(p); return; }
-  if(d.kind==="chip"){ setTimeout(()=>tkDrag=null,0); if(!d.moved) return; const pt=tkPt(e); if(pt&&pc&&pc.l&&tkPlace(p,pc,pt)){ tkPick=null; tkSel=null; tkSave(p); } } });
-document.addEventListener("touchmove",e=>{ if(tkDrag&&tkDrag.kind==="pc") e.preventDefault(); },{passive:false});
-document.addEventListener("pointercancel",()=>{ if(tkDrag){ tkDrag=null; $("#tkghost")?.remove(); render(); } });
+  if(d.kind==="chip"){ setTimeout(()=>tkDrag=null,0); if(!d.moved) return; tkDragEnd=Date.now(); const pt=tkPt(e); if(pt&&pc&&pc.l&&tkPlace(p,pc,pt)){ tkPick=null; tkSel=null; tkSave(p); } } });
+document.addEventListener("touchmove",e=>{ if(tkDrag&&(tkDrag.kind==="pc"||tkDrag.moved)) e.preventDefault(); },{passive:false});
+document.addEventListener("pointercancel",()=>{ if(tkDrag){ const k=tkDrag.kind; tkDrag=null; $("#tkghost")?.remove(); if(k==="pc") render(); } });
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState!=="hidden") return; for(const id of Object.keys(tkT)){ clearTimeout(tkT[id]); delete tkT[id]; const p=trucks.get(id); if(p) db.collection("packs").doc(id).set(JSON.parse(JSON.stringify({...p,id:undefined}))).catch(()=>{}); } });
 let tkRz=null; window.addEventListener("resize",()=>{ if(view!=="trucks"||!curTruck) return; clearTimeout(tkRz); tkRz=setTimeout(()=>{ if(!sheet) render(); },200); });
 
