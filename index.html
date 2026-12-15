@@ -937,7 +937,7 @@ function vSetup(){
   <div><label for="lx">Or list codes, one per line</label><textarea id="lx" rows="2" placeholder="BLD-1&#10;OUT-1&#10;RCV-1"></textarea></div></div>
   <div><label for="lfmt">Label printer</label><select id="lfmt"><option value="sheet">3 × 2 in labels (spot sheets on letter paper)</option><option value="vc500">Brother VC-500W (50 mm tape)</option><option value="sq2">2 × 2 in square labels</option></select></div>
   <p class="small" id="lcount"></p><div class="acts"><button class="p" data-act="dllabels">Download label sheet</button><button data-act="dltags">Download rental tag sheet</button></div><div class="lbls" id="lprev"></div>
-  <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, build or giveaway.</p>
+  <h3>Add many items at once</h3><p class="small muted">Paste rows from a spreadsheet, with a header row. Columns: kind, name, tag, loc, keywords, qty, unit, min, client, campaign, job, notes. Kind is rental, material, part, pallet or giveaway. Rows without a tag get the next free tag, and rows whose name is already in the app are skipped. Leave loc empty to put things in Limbo.</p>
   <label class="btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;margin:4px 0 8px">Choose a CSV file…<input type="file" id="impf" accept=".csv,text/csv,text/plain" hidden></label>
   <textarea id="imp" rows="5" placeholder="kind,name,tag,loc,keywords&#10;rental,LED uplight,R-0042,RNT-C-2-L,lighting uplight wash"></textarea>
   <div class="acts"><button class="p" data-act="import">${importing?esc(importProg):"Import rows"}</button><button data-act="export">Download all items (CSV)</button><button data-act="copycsv">Copy all items</button></div>
@@ -1483,8 +1483,9 @@ async function importRows(){ if(importing) return toast("An import is already ru
   const h=rows[0].map(x=>COLS.find(c=>c.toLowerCase()===x.trim().toLowerCase())||""); importing=true; let n=0, skip=0, total=rows.length-1, btn=$("[data-act=import]");
   for(const r of rows.slice(1)){ const o={}; h.forEach((k,i)=>{ if(k&&r[i]!=null&&r[i].trim()!=="") o[k]=r[i].trim(); });
     if(o.tag&&[...items.values()].some(x=>up(x.tag)===up(o.tag))){ skip++; continue; }
+    if(!o.tag&&o.name&&[...items.values()].some(x=>x.kind===(KINDS[o.kind]?o.kind:"material")&&String(x.name||"").trim().toLowerCase()===o.name.toLowerCase())){ skip++; continue; } // same name already in the app
     importProg=`Importing ${n+skip+1} of ${total}…`; const b3=$("[data-act=import]"); if(b3) b3.textContent=importProg; if((n+skip)%25===24&&!b3) toast(`Importing… ${n+skip+1} of ${total}`);
-    if(!o.name) continue; o.kind=KINDS[o.kind]?o.kind:"material"; o.loc=up(o.loc); o.tag=up(o.tag);
+    if(!o.name) continue; o.kind=KINDS[o.kind]?o.kind:"material"; o.loc=up(o.loc); o.tag=up(o.tag)||nextTag(o.kind); // no tag in the file: give it the next one
     ["qty","min","perCase"].forEach(k=>{ if(o[k]!=null) o[k]=num(o[k]); }); if(o.link&&!/^https?:\/\//i.test(o.link)) o.link="https://"+o.link; if(o.kind==="rental"){ o.status=o.status||"In"; o.home=up(o.home)||o.loc; }
     const id=(o.kind==="rental"&&o.tag)?o.tag:rid(); if(await saveItem({id,...o},"add",{to:o.loc})) n++;
     await new Promise(r=>setTimeout(r,150)); }
