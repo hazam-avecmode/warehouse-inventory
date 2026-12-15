@@ -1365,7 +1365,8 @@ async function importRows(){ if(importing) return toast("An import is already ru
 let sheetDirty=false, veilDown=false;
 document.addEventListener("pointerdown",e=>{ veilDown=!!(e.target.classList&&e.target.classList.contains("veil")); },true);
 document.addEventListener("input",e=>{ if(e.target.closest&&e.target.closest("#ov form")) sheetDirty=true; },true);
-function openSheet(html){ sheet=true; sheetDirty=false; $("#ov").innerHTML=`<div class="veil" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const f=$("#ov input,#ov select"); }
+function openSheet(html){ const pp=$("#ov #ph")?.dataset.pid, pt=$("#ov .sheet")?.scrollTop||0, pimg=$("#ov #ph .ph-img img")?.outerHTML; sheet=true; sheetDirty=false; $("#ov").innerHTML=`<div class="veil" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  if(pp&&$("#ov #ph")?.dataset.pid===pp){ const sh=$("#ov .sheet"); sh.style.animation="none"; const bx=$("#ov #ph .ph-img"); if(bx&&pimg) bx.innerHTML=pimg; sh.scrollTop=pt; } /* same item refreshed (count, status, photo): no slide-in, stay where you were */ const f=$("#ov input,#ov select"); }
 function closeSheet(){ sheet=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
 const X=`<button class="g" data-close="1" aria-label="Close">Close</button>`;
 function openItem(id){
