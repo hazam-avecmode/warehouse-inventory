@@ -360,24 +360,28 @@ async function saveItem(it, act, extra){
   if(!db) return toast("Not connected. Sign in to save.");
   { const was=items.get(it.id); if(was&&up(was.loc||"")!==up(it.loc||"")&&up(was.loc2||"")===up(it.loc2||"")) it.loc2=""; } // moved: work out the second spot again
   it.updatedAt=Date.now(); it.updatedBy=me; if(it.kind==="build"||it.kind==="pallet") it.loc2=spots2(it)&&it.loc&&!isBoxTag(it.loc)?(it.loc2&&up(it.loc2)!==up(it.loc)?up(it.loc2):nextBin(it.loc)):"";
-  if(isPal(it)&&it.loc&&isBoxTag(it.loc)){ toast(`A pallet can't go inside ${it.loc}. Pick a rack or floor spot, or Limbo.`); return false; }
-  if(isPal(it)&&oversize(it)&&it.loc&&!isFloor(it.loc)){ toast(`OVERSIZE pallets go on the floor (BLD, OUT or RCV), not ${it.loc}`); return false; }
-  const base=items.get(it.id), mine=JSON.parse(JSON.stringify({...it,id:undefined}));
-  try{ let why="", res;
+  { const bad=itemBad(it); if(bad){ toast(bad); return false; } }
+  const base=items.get(it.id), mine=JSON.parse(JSON.stringify({...it,id:undefined})); if(!base&&!mine.createdAt) mine.createdAt=Date.now();
+  try{ let why="", res, badMsg="";
     for(let tries=0;tries<8;tries++){ why="";
       if(!base&&mine.tag&&!(await tagFree(mine.tag,it.id))){ // a new item whose tag another phone just used: take the next number
         if(!/^[A-Z]+-\d+$/.test(mine.tag)) { why="tag"; break; } mine.tag=bumpTag(mine.tag); if(it.kind==="rental"&&it.id===it.tag) it.id=mine.tag; it.tag=mine.tag; continue; }
       res=await db.collection("items").doc(it.id).tx(fresh=>{
         if(!base){ if(fresh){ why="id"; return undefined; } return mine; }
         if(!fresh){ why="gone"; return undefined; }
-        return mergeItem(base,mine,fresh,act); });
+        const m=mergeItem(base,mine,fresh,act); if(isPal(m)){ if(!spots2(m)||!m.loc||isBoxTag(m.loc)) m.loc2=""; else if(!m.loc2||up(m.loc2)===up(m.loc)) m.loc2=nextBin(m.loc); }
+        const bad=itemBad(m); if(bad){ why="bad"; badMsg=bad; return undefined; } return m; });
       if(why==="id"&&it.kind==="rental"&&it.id===it.tag){ mine.tag=bumpTag(mine.tag); it.id=it.tag=mine.tag; continue; }
       break; }
-    if(!res){ toast(why==="gone"?"Someone deleted this item on another device":why==="tag"?`Tag ${mine.tag} is already used`:"Couldn't save: this ID is already taken"); return false; }
-    const saved={...res,id:it.id}; items.set(it.id,saved); Object.assign(it,saved); if(!base&&it.tag&&/^[A-Z]+-\d+$/.test(it.tag)&&it.id!==it.tag) await tagSettle(it);
+    if(!res){ toast(why==="bad"?badMsg+" (someone changed it on another device at the same time)":why==="gone"?"Someone deleted this item on another device":why==="tag"?`Tag ${mine.tag} is already used`:"Couldn't save: this ID is already taken"); return false; }
+    const saved={...res,id:it.id}; items.set(it.id,saved); Object.assign(it,saved); delete it.tagUnsure;
+    if(!base&&it.tag&&/^[A-Z]+-\d+$/.test(it.tag)&&it.id!==it.tag){ try{ await tagSettle(it); }catch(_){ it.tagUnsure=true; toast(`Saved, but couldn't double-check tag ${it.tag}. Check it before printing.`); } }
     if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
   catch(e){ toast("Couldn't save: "+(e&&e.message||"no permission")); return false; }
 }
+function itemBad(it){ if(!isPal(it)||!it.loc) return "";
+  if(isBoxTag(it.loc)) return `A pallet can't go inside ${it.loc}. Pick a rack or floor spot, or Limbo.`;
+  if(oversize(it)&&!isFloor(it.loc)) return `OVERSIZE pallets go on the floor (BLD, OUT or RCV), not ${it.loc}`; return ""; }
 const DQ=new Set(["pull","receive","used","returned","broken","fixed","out","in"]); // number changes here are "add/remove N", not "set to N"
 function mergeItem(base,mine,fresh,act){ // apply only what this phone changed onto the newest copy
   const out={...fresh}, J=x=>JSON.stringify(x);
@@ -390,8 +394,10 @@ function mergeItem(base,mine,fresh,act){ // apply only what this phone changed o
   return out; }
 async function tagFree(tag,id){ const ids=await db.collection("items").idsWhere("tag",tag); return !ids.some(x=>x!==id); } // errors stop the save
 const bumpTag=t=>{ const [P,n]=t.split("-"); return P+"-"+String(+n+1).padStart(4,"0"); };
-async function tagSettle(it){ // two phones can create the same tag at the same moment: the row with the larger id takes a new number
-  for(let i=0;i<8;i++){ const ids=(await db.collection("items").idsWhere("tag",it.tag)).sort(); if(ids.length<2||ids[0]===it.id) return;
+async function tagSettle(it){ // two phones can create the same tag at once: the item created later takes the next free number
+  const mineC=+(items.get(it.id)?.createdAt)||0;
+  for(let i=0;i<8;i++){ const rows=await db.collection("items").rowsWhere("tag",it.tag); const others=rows.filter(r=>r.id!==it.id); if(!others.length) return;
+    const older=others.some(r=>{ const c=+(r.data&&r.data.createdAt)||0; return c<mineC||(c===mineC&&r.id<it.id); }); if(!older) return; // ours came first: the other phone yields
     let t=bumpTag(it.tag); while(!(await tagFree(t,it.id))) t=bumpTag(t);
     const r=await db.collection("items").doc(it.id).tx(f=>f?{...f,tag:t}:undefined,{create:false}); if(!r) return; it.tag=t; items.set(it.id,{...items.get(it.id),...r,id:it.id}); toast(`Tag changed to ${t} (another phone took the old one at the same moment)`); } }
 async function addLog(e){ try{ await db.collection("log").doc(rid()).set({t:Date.now(),by:me,...e}); }catch(_){} }
@@ -727,7 +733,7 @@ document.addEventListener("click",async e=>{ const sp=e.target.closest("[data-sp
     const parts=l.text.split(SPLITRE).map(x=>x.trim()).filter(Boolean).map(parseLine).filter(x=>x.text).map(x=>{ const c=candidates(x.text,1)[0]; return {...x,id:rid(),item:c?c.id:null,done:false}; });
     pk.lines.splice(i,1,...parts); await savePack({...pk}); const m=parts.filter(x=>x.item).length; toast(`Split into ${parts.length}. ${m} matched${m<parts.length?", tap Pick item on the rest":""}.`); return; }
   const b=e.target.closest("[data-rmline]"); if(!b) return; e.stopPropagation(); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again"; return; }
-  const pk=packs.get(curPack); if(!pk) return; ensureLineIds(pk); pk.lines.splice(+b.dataset.rmline,1); await savePack({...pk}); toast("Removed. It comes off any truck plan too."); },true);
+  const pk=packs.get(curPack); if(!pk) return; ensureLineIds(pk); const cp={...pk,lines:pk.lines.filter((_,i)=>i!==+b.dataset.rmline)}; if(await savePack(cp)) toast("Removed. It comes off any truck plan too."); else render(); },true);
 // packing list: live dropdown of matching items
 let plIdx=0;
 function plQuery(v){ const m=v.trim().match(/^(\d+)\s*[x×]?\s+(.+)$/i)||v.trim().match(/^(.+?)\s*[x×]\s*(\d+)$/i); if(!m) return {qty:1,q:v.trim()}; return /^\d+$/.test(m[1])?{qty:+m[1],q:m[2]}:{qty:+m[2],q:m[1]}; }
@@ -1025,8 +1031,10 @@ const pcPk=(p,x)=>x.pk||p.pack;
 const TKLC=["#f26419","#1d6fd8","#2a9d55","#8e44ad","#c99700","#d63384"];
 const tkLCol=(p,pk)=>TKLC[Math.max(0,tkPacks(p).indexOf(pk))%TKLC.length];
 let tkLF="";
+const legId=(l,i)=>{ let h=0; for(const c of String(i)+"|"+(l.text||"")+"|"+(l.item||"")) h=(h*31+c.charCodeAt(0))>>>0; return "lg"+i+"x"+h.toString(36); }; // same on every phone
+const fillIds=ls=>(ls||[]).map((l,i)=>l.id?l:{...l,id:legId(l,i)});
 function ensureLineIds(pk){ // give every line a stable id so truck plans survive adds and removes
-  if(pk.lines.every(l=>l.id)) return; const map={}; pk.lines.forEach((l,i)=>{ if(!l.id){ const old=lineKey(l,i); l.id=rid()+i; map[old]=lineKey(l,i); } });
+  if(pk.lines.every(l=>l.id)) return; const map={}; pk.lines.forEach((l,i)=>{ if(!l.id){ const old=lineKey(l,i); l.id=legId(l,i); map[old]=lineKey(l,i); } });
   for(const t of trucks.values()) if(tkPacks(t).includes(pk.id)){ let ch=false; (t.pieces||[]).forEach(x=>{ if(map[x.key]&&pcPk(t,x)===pk.id){ x.key=map[x.key]; ch=true; } }); if(ch) tkSave(t,true); } }
 async function addLines(pk,raw){ ensureLineIds(pk); const ls=raw.split(SPLITRE).map(x=>x.trim()).filter(Boolean).map(parseLine).filter(l=>l.text);
   if(!ls.length) return false; for(const l of ls){ const c=candidates(l.text,1)[0]; pk.lines.push({...l,id:rid(),item:c?c.id:null,done:false}); } return savePack({...pk}); }
@@ -1174,7 +1182,7 @@ function tkAutoPack(p,shuf){
   return {placed,miss,nosize};
 }
 let tkLuck=null; // {tid, snap, placed, miss, nosize}
-function tkUnluck(p){ if(!tkLuck||tkLuck.tid!==p.id) return; for(const x of p.pieces||[]){ const o=tkLuck.prev[x.id]; if(o&&JS(pickK(x,PG))===JS(tkLuck.after[x.id])){ for(const k of ["placed","on","x","y","rot"]) delete x[k]; Object.assign(x,o); } } }
+function tkUnluck(p){ if(!tkLuck||tkLuck.tid!==p.id) return; for(const x of p.pieces||[]){ const o=tkLuck.prev[x.id]; if(o&&JS(pickK(x,PG))===JS(tkLuck.after[x.id])){ x._ux=tkLuck.after[x.id]; for(const k of ["placed","on","x","y","rot"]) delete x[k]; Object.assign(x,o); } } }
 function tkLucky(p,shuf){ if(shuf) tkUnluck(p); const prev={}; for(const x of p.pieces||[]) if(!x.placed) prev[x.id]={placed:false,on:x.on??null,x:x.x,y:x.y,rot:x.rot}; for(const k in prev) for(const j in prev[k]) if(prev[k][j]===undefined) delete prev[k][j];
   const r=tkAutoPack(p,shuf); for(const k in prev) if(!r.placed.some(x=>x.id===k)) delete prev[k]; const after={}; for(const x of r.placed) after[x.id]=pickK(x,PG); tkLuck={tid:p.id,prev,after,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p,false,1); }
 function tkLuckPanel(p){ if(!tkLuck||tkLuck.tid!==p.id) return ""; const L=tkLuck, s=tkStats(p), d=tkDef(p);
@@ -1187,22 +1195,26 @@ function mergeList(bl,ml,fl,one){ const B=new Map((bl||[]).map(x=>[x.id,x])), M=
   for(const f of fl||[]){ const b=B.get(f.id), m=M.get(f.id); if(b&&!m) continue; res.push(!m?f:!b?m:JS(b)===JS(m)?f:one(b,m,f)); }
   const have=new Set(res.map(x=>x.id)); for(const m of ml||[]) if(!have.has(m.id)&&!B.has(m.id)) res.push(m); return res; }
 const PG=["placed","on","x","y","rot","lv"]; // where a piece sits moves as one group
-function pcMerge(b,m,f){ const o=mergeObj(b,m,f,PG), src=JS(pickK(b,PG))!==JS(pickK(m,PG))?m:f; for(const k of PG){ if(src[k]===undefined) delete o[k]; else o[k]=src[k]; } return o; }
+function pcMerge(b,m,f){ const o=mergeObj(b,m,f,[...PG,"_ux"]); let src=JS(pickK(b,PG))!==JS(pickK(m,PG))?m:f;
+  if(m._ux&&JS(pickK(f,PG))!==JS(m._ux)){ src=f; tkSkipped++; } // an Undo, but a teammate moved it since: keep theirs
+  for(const k of PG){ if(src[k]===undefined) delete o[k]; else o[k]=src[k]; } delete o._ux; return o; }
+let tkSkipped=0;
 /* Merge this phone's truck changes onto the newest saved copy, field by field and piece by piece. */
 function tkMerge(base,mine,fresh){ const out=mergeObj(base,mine,fresh,["pieces"]); const res=mergeList(base.pieces,mine.pieces,fresh.pieces,pcMerge);
   const on=new Set(res.filter(x=>x.placed&&!x.on).map(x=>x.id)); for(const x of res) if(x.on&&!on.has(x.on)){ x.on=null; x.placed=false; }
   out.pieces=res; return out; }
 /* Packing lists: merge by line id so two people can add, tick and edit lines at once. */
-function pkMerge(base,mine,fresh){ const out=mergeObj(base,mine,fresh,["lines"]); const ok=l=>(l||[]).every(x=>x.id);
-  out.lines=ok(base.lines)&&ok(mine.lines)&&ok(fresh.lines)?mergeList(base.lines,mine.lines,fresh.lines,mergeObj):JS(base.lines)!==JS(mine.lines)?mine.lines:fresh.lines; return out; }
+function pkMerge(base,mine,fresh){ const out=mergeObj(base,mine,fresh,["lines"]);
+  out.lines=mergeList(fillIds(base.lines),fillIds(mine.lines),fillIds(fresh.lines),mergeObj); return out; }
 async function tkSave(p,quiet,lk){ if(tkGone.has(p.id)) return; if(!lk&&tkLuck&&tkLuck.tid===p.id) tkLuck=null; trucks.set(p.id,p); tkPend.add(p.id); clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(()=>tkWrite(p.id),350); }
 async function tkWrite(id){ delete tkT[id]; const p=trucks.get(id); if(!p||tkGone.has(id)){ tkPend.delete(id); return; }
   const mine=JSON.parse(JSON.stringify({...p,id:undefined})), bs=tkBase.get(id), base=bs?JSON.parse(bs):null, sent=JSON.stringify(mine);
-  try{ const res=await db.collection("packs").doc(id).tx(fresh=>{ if(tkGone.has(id)) return undefined; if(!fresh) return base?undefined:mine; return base?tkMerge(base,mine,fresh):mine; },{create:!base});
+  tkSkipped=0; try{ const res=await db.collection("packs").doc(id).tx(fresh=>{ tkSkipped=0; if(tkGone.has(id)) return undefined; if(!fresh) return base?undefined:mine; return base?tkMerge(base,mine,fresh):mine; },{create:!base});
     if(tkT[id]) return; // more edits came in while saving: the next save carries them
     tkPend.delete(id);
     if(!res){ if(!tkGone.has(id)){ trucks.delete(id); tkBase.delete(id); if(curTruck===id){ curTruck=null; toast("This truck plan was deleted on another device"); } render(); } return; }
-    tkBase.set(id,JSON.stringify(res)); const now=trucks.get(id), changed=JSON.stringify({...now,id:undefined})!==sent;
+    if(tkSkipped) toast(`${tkSkipped} piece${tkSkipped>1?"s were":" was"} moved by someone else, so Undo left ${tkSkipped>1?"them":"it"} where they put ${tkSkipped>1?"them":"it"}`);
+    tkBase.set(id,JSON.stringify(res)); const now=trucks.get(id), changed=JSON.stringify({...now,id:undefined})!==sent; for(const x of now?.pieces||[]) delete x._ux;
     if(!changed&&!tkDrag){ const nx={...res,id}; if(JSON.stringify(res)!==sent){ trucks.set(id,nx); if(view==="trucks"&&!sheet&&!document.activeElement?.matches?.("#main input,#main select")) render(); } else trucks.set(id,nx); }
     else if(changed) tkSave(now,true,1);
   }catch(e){ if(e&&e.busy&&trucks.get(id)){ tkT[id]=setTimeout(()=>tkWrite(id),1500+Math.random()*1500); return; } tkPend.delete(id); toast("Couldn't save the truck plan: "+(e&&e.message||"")); } }
@@ -1387,7 +1399,7 @@ function vPackOne(p){
   <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`}`;
 }
 const pkBase=new Map();
-async function savePack(p){ const mine=JSON.parse(JSON.stringify({...p,id:undefined})), bs=pkBase.get(p.id), base=bs?JSON.parse(bs):null;
+async function savePack(p){ if(Array.isArray(p.lines)) ensureLineIds(p); const mine=JSON.parse(JSON.stringify({...p,id:undefined})), bs=pkBase.get(p.id), base=bs?JSON.parse(bs):null;
   try{ let gone=false; const res=await db.collection("packs").doc(p.id).tx(fresh=>{ if(!fresh){ if(base){ gone=true; return undefined; } return mine; } return base?pkMerge(base,mine,fresh):mine; },{create:!base});
     if(!res){ if(gone){ packs.delete(p.id); toast("This list was deleted on another device"); render(); } return false; }
     pkBase.set(p.id,JSON.stringify(res)); const nx={...res,id:p.id}; packs.set(p.id,nx); Object.assign(p,nx); render(); return true; }
@@ -1863,7 +1875,7 @@ document.addEventListener("submit", async e=>{
     const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
     if(prev&&isCont(prev)&&prev.tag&&up(prev.tag)!==up(o.tag||"")){ const old=up(prev.tag); for(const c of [...items.values()].filter(x=>up(x.loc)===old)) await saveItem({...c,loc:o.tag||""},"move",{from:old,to:o.tag||"Limbo"}); }
     const it={...(prev||{}),...o,id}; if(!isPal(it)){ delete it.pallet; it.loc2=""; } if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
-    if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(it.id); if(wantPrint&&items.get(it.id)) printLabel(items.get(it.id)); } }
+    if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ if(!it.tagUnsure) toast("Saved"); openItem(it.id); if(wantPrint&&items.get(it.id)&&!it.tagUnsure) printLabel(items.get(it.id)); } }
   if(f.id==="ffm"){ const name=$("#ffn").value.trim(); if(!name) return toast("Give the festival a name");
     const prev=f.dataset.id?fests.get(f.dataset.id):null, lines=[...f.querySelectorAll("[data-fq]")].map(i=>({item:i.dataset.fq,qty:num(i.value),sent:false})).filter(l=>l.qty>0);
     const fest={...(prev||{}),id:prev?prev.id:rid(),type:"festival",name,date:$("#ffd").value,lines,createdAt:prev?.createdAt||Date.now(),by:me};

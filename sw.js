@@ -1,5 +1,5 @@
 // Keeps the app shell available so it opens fast and installs as an app. Data always comes live from Supabase.
-const CACHE = "wh-v110";
+const CACHE = "wh-v111";
 const SHELL = ["./", "index.html", "config.js", "store.js", "manifest.webmanifest"], EXTRA = ["icon-192.png", "icon-512.png"];
 // A missing icon must not stop the app from installing, so icons are cached one by one.
 self.addEventListener("install", e => {

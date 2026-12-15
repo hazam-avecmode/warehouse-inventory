@@ -53,6 +53,11 @@ window.makeStore = function (sb) {
           if (error) throw error;
           return data.map(r => r.id);
         },
+        async rowsWhere(field, val) { // [{id, data}] of rows whose data[field] equals val
+          const { data, error } = await sb.from(name).select("id,data").eq("data->>" + field, val);
+          if (error) throw error;
+          return data;
+        },
         onSnapshot(cb, err) {
           let t, seq = 0;
           const load = async () => {
