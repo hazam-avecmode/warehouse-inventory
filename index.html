@@ -1362,7 +1362,10 @@ async function importRows(){ if(importing) return toast("An import is already ru
 }
 
 /* ---------- sheets (panels) ---------- */
-function openSheet(html){ sheet=true; $("#ov").innerHTML=`<div class="veil" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const f=$("#ov input,#ov select"); }
+let sheetDirty=false, veilDown=false;
+document.addEventListener("pointerdown",e=>{ veilDown=!!(e.target.classList&&e.target.classList.contains("veil")); },true);
+document.addEventListener("input",e=>{ if(e.target.closest&&e.target.closest("#ov form")) sheetDirty=true; },true);
+function openSheet(html){ sheet=true; sheetDirty=false; $("#ov").innerHTML=`<div class="veil" data-close="1"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`; const f=$("#ov input,#ov select"); }
 function closeSheet(){ sheet=null; $("#ov").innerHTML=""; if(location.hash) try{ history.replaceState(null,"",location.pathname+location.search); }catch(_){} }
 const X=`<button class="g" data-close="1" aria-label="Close">Close</button>`;
 function openItem(id){
@@ -1642,7 +1645,10 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
   if(t.dataset.tick!=null){ const p=packs.get(curPack), l=p.lines[+t.dataset.tick]; l.done=t.checked; return savePack({...p}); }
   if(t.dataset.repick!=null) return repick(+t.dataset.repick);
   if(t.dataset.pickit!=null){ const p=packs.get(curPack); p.lines[+t.dataset.li].item=t.dataset.pickit||null; closeSheet(); return savePack({...p}); }
-  if(t.dataset.close) return closeSheet();
+  if(t.dataset.close){
+    if(e.target.classList.contains("veil")){ if(!veilDown) return; /* a text selection or drag that ended outside the form */ if(sheetDirty) return toast("You have unsaved changes. Save, or tap Close to discard them."); }
+    else if(sheetDirty&&!t.dataset.sure&&$("#ov form")){ t.dataset.sure=1; t.textContent="Discard changes?"; return; }
+    return closeSheet(); }
   if(t.dataset.open!=null){ if(t.dataset.open) openItem(t.dataset.open); return; }
   if(t.dataset.spot) return openSpot(t.dataset.spot);
   if(t.dataset.kind!=null){ kindF=t.dataset.kind; return render(); }
@@ -1704,7 +1710,7 @@ document.addEventListener("click", async e=>{ if(e.target.closest("#home")){ e.p
 document.addEventListener("keydown", e=>{
   if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.qin){ e.preventDefault(); return e.target.blur(); }
   if(e.key==="Escape"&&stopScan) return stopScan();
-  if(e.key==="Escape"&&sheet) return closeSheet();
+  if(e.key==="Escape"&&sheet){ if(sheetDirty) return toast("You have unsaved changes. Save, or tap Close to discard them."); return closeSheet(); }
   if(e.key==="Enter"&&e.target.classList.contains("row")) return e.target.click();
   if(e.key==="Enter"&&e.target.id==="q"){ const r=resolve(e.target.value); if(r&&(r.item||r.spot)){ e.preventDefault(); e.target.value=""; q=""; $("#res").innerHTML=resList(search("")); go(r.item?(r.item.tag||"item-"+r.item.id):r.spot); } }
 });
