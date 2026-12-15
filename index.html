@@ -45,7 +45,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weigh
 @media(max-width:699px){.subtabs{gap:6px;padding:8px 6px 10px}.subtabs a{padding:7px 11px;font-size:14px}.tabs{justify-content:space-between;padding:0 4px}.tabs a{padding:12px 6px 10px;font-size:15px}.tabs a .cnt{font-size:11px}}
 main{max-width:760px;margin:auto;padding:16px 16px 80px}main.wide{max-width:1400px}@media(max-width:759px){body.tkmode .top{position:static}}
 html.tkmode,html.tkmode body{overscroll-behavior-y:contain} /* no pull-to-refresh while dragging on the truck deck */
-.tkchip{touch-action:pan-x} #tksvg [data-pc]{touch-action:none}
+.tklucky{width:100%;margin:4px 0 6px;font-weight:700;background:#eaf7ee;border:1.5px solid #2a9d55;color:#1d6b3a}.tkluck{background:#eaf7ee;border:1.5px solid #2a9d55;border-radius:10px;padding:8px 10px;margin:4px 0 8px}.tkluck .small{margin-top:3px}.tkluck .acts{margin-top:6px;flex-wrap:nowrap;gap:6px}.tkluck .acts button{flex:1;padding:8px 4px;min-height:0}.tkchip{touch-action:pan-x} #tksvg [data-pc]{touch-action:none}
 .search{display:flex;gap:8px;background:var(--bg);padding:6px 0 10px}
 .search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
 .search button{min-height:54px}
@@ -1106,7 +1106,7 @@ function vTruckOne(p){
   const chip=x=>`<button type="button" class="tkchip${tkPick===x.id?" on":""}" data-tkpick="${esc(x.id)}"${ML&&x.key&&x.key[0]==="L"?` style="border-left:6px solid ${tkLCol(p,pcPk(p,x))}"`:""}><span class="sw" style="background:${x.l?tkCol(x.item||x.name):"#eee"};${x.l?"":"border-style:dashed"}"></span><span><b>${esc(x.name)}</b><span class="small muted">${x.qty?x.qty+"× · ":""}${x.l?fmtFt(x.l)+" × "+fmtFt(x.w)+(x.h?" · "+fmtFt(x.h)+" tall":"")+(tkStackable(x)?" · stacks "+tkStackMax(x):""):"Tap to set its size"}</span></span></button>`;
   const warn=tkOrder(p).map((b,i)=>[i+1,b,tkBad(p,b)]).filter(x=>x[2]);
   const acts=sel&&sel.placed?`<div class="tkact"><b>${esc(sel.name)}</b><span class="small muted">${fmtFt(tkA(sel))} × ${fmtFt(tkB(sel))}${sel.h?" · "+fmtFt(sel.h)+" tall":""}${tkKids(p,sel).length?` · stack of ${tkKids(p,sel).length+1}`:""}</span><div class="acts"><button type="button" data-tk="rot">↻ Turn</button><button type="button" data-tk="size">Size</button><button type="button" data-tk="off">Take off truck</button><button type="button" class="g" data-tk="done">Done</button></div>${tkStackable(sel)?`<p class="small muted" style="margin:4px 0 0">Stacks up to ${Math.min(...[sel,...tkKids(p,sel)].map(tkStackMax))} high: tap another stackable item in the tray, then tap this one.</p>`:""}</div>`:"";
-  const list=vert&&acts?`<div class="tktray fixed">${acts}</div>`:`<div class="tktray${vert?" fixed":""}">${vert&&(p.pieces||[]).filter(x=>!x.placed).length<7&&!q?"":`<input type="search" id="tkq" placeholder="Search the list" value="${esc(tkQ)}" aria-label="Search the packing list">`}${tabs}<div class="small muted tkh">Not on a truck yet (${tray.length})${tkPick?" · now tap the deck":vert?" · tap one, then tap the deck":" · drag onto the deck, or tap then tap the deck"}</div>
+  const list=vert&&acts?`<div class="tktray fixed">${acts}</div>`:`<div class="tktray${vert?" fixed":""}">${vert&&(p.pieces||[]).filter(x=>!x.placed).length<7&&!q?"":`<input type="search" id="tkq" placeholder="Search the list" value="${esc(tkQ)}" aria-label="Search the packing list">`}${tkLuckPanel(p)}${!(tkLuck&&tkLuck.tid===p.id)&&left.some(x=>x.l&&x.w)?`<button type="button" class="tklucky" data-tk="lucky">🍀 I'm feeling lucky: pack it for me</button>`:""}${tabs}<div class="small muted tkh">Not on a truck yet (${tray.length})${tkPick?" · now tap the deck":vert?" · tap one, then tap the deck":" · drag onto the deck, or tap then tap the deck"}</div>
     <div class="tkchips">${tray.map(chip).join("")||`<span class="small muted">${q?"Nothing matches.":"Everything is loaded."}</span>`}</div>${other?`<div class="small muted">${other} on another truck</div>`:""}<div class="tkadds"><button type="button" class="small" data-tk="addpl">+ Add to ${ML?esc(pk?.name||"packing list"):"packing list"}</button><button type="button" class="small" data-tk="extra">+ One-off (not in inventory)</button></div></div>`;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="g" data-tk="back">← All trucks</button>${pk?`<button class="g" data-tklist="${esc(pk.id)}">📋 Back to ${ML?esc(pk.name):"the packing list"}</button>`:""}</div><h2>${esc(p.name)}</h2>
   <div class="tkbar"><select id="tktype" aria-label="Truck">${Object.entries(TRUCKS).map(([k,v])=>`<option value="${k}" ${k===p.truck?"selected":""}>${esc(v.n)}</option>`).join("")}</select></div>
@@ -1121,6 +1121,31 @@ function vTruckOne(p){
   <div class="tkwrap${vert?" vert":""}">${vert?"":list}<div class="tkdeckw">${tkSvg(p,vert,F)}<p class="small muted">To scale: 1 square = 1 ft. Numbers are the loading order, front to back.${d.wells?" Gray boxes are the wheel wells.":""}</p>
   <div class="acts"><button type="button" data-tk="copy">Copy load order</button><button type="button" data-tk="clear">Take everything off</button><button type="button" class="g" data-tk="del">Delete this plan</button></div></div></div>${vert?list:""}`}`;
 }
+function tkAutoPack(p,shuf){
+  const d=tkDef(p), e=1e-6, S=0.5, L=tkPacks(p), taken=tkTaken(p);
+  const pcs=(p.pieces||[]).filter(x=>!x.placed&&x.l&&x.w&&!taken.has(pcPk(p,x)+"|"+x.key));
+  const li=x=>x.key&&x.key[0]==="L"?L.indexOf(pcPk(p,x)):L.length;
+  // non-stackable and big things first within each list, so stackables can ride on top
+  const rk=new Map(pcs.map(x=>[x,Math.random()]));
+  pcs.sort((a,b)=>li(a)-li(b)||(tkStackable(a)-tkStackable(b))||(shuf?rk.get(a)-rk.get(b):(b.l*b.w)-(a.l*a.w)||(b.h||0)-(a.h||0)));
+  const hit=(x,y,A,B,o)=>x<o.x+tkA(o)-e&&o.x<x+A-e&&y<o.y+tkB(o)-e&&o.y<y+B-e;
+  const free=(x,y,A,B)=>{ if(x<-e||y<-e||x+A>d.L+e||y+B>d.W+e) return false; for(const o of tkBases(p)) if(hit(x,y,A,B,o)) return false; for(const [wx,wy,wa,wb] of d.wells||[]) if(x<wx+wa-e&&wx<x+A-e&&y<wy+wb-e&&wy<y+B-e) return false; return true; };
+  const placed=[], miss=[];
+  for(const pc of pcs){ let ok=false;
+    if(tkStackable(pc)){ for(const b of tkBases(p)){ const st=[b,...tkKids(p,b)]; if(st.some(x=>!tkStackable(x))) continue; const lim=Math.min(...[...st,pc].map(tkStackMax)); if(st.length>=lim) continue;
+        if(!(pc.l<=b.l+e&&pc.w<=b.w+e)) continue; const H=st.reduce((n,x)=>n+(x.h||0),0)+(pc.h||0); if(H>d.H+e) continue;
+        Object.assign(pc,{placed:true,on:b.id,x:b.x,y:b.y,rot:b.rot}); ok=true; break; } }
+    if(!ok){ if((pc.h||0)>d.H+e){ miss.push([pc,"taller than the truck"]); continue; }
+      search: for(let x=0;x<=d.L+e;x+=S){ for(const rot of [false,true]){ const A=rot?pc.w:pc.l, B=rot?pc.l:pc.w; for(let y=0;y<=d.W-B+e;y+=S){ if(free(x,y,A,B)){ Object.assign(pc,{placed:true,on:null,x,y,rot}); ok=true; break search; } } } } }
+    if(ok) placed.push(pc); else miss.push([pc,"no room left"]); }
+  const nosize=(p.pieces||[]).filter(x=>!x.placed&&!(x.l&&x.w)&&!taken.has(pcPk(p,x)+"|"+x.key));
+  return {placed,miss,nosize};
+}
+let tkLuck=null; // {tid, snap, placed, miss, nosize}
+function tkLucky(p,shuf){ const snap=tkLuck&&tkLuck.tid===p.id?tkLuck.snap:JSON.stringify(p.pieces||[]); if(shuf) p.pieces=JSON.parse(snap);
+  const r=tkAutoPack(p,shuf); tkLuck={tid:p.id,snap,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p); }
+function tkLuckPanel(p){ if(!tkLuck||tkLuck.tid!==p.id) return ""; const L=tkLuck, s=tkStats(p), d=tkDef(p);
+  return `<div class="tkluck"><b>🍀 Packed ${L.placed} item${L.placed===1?"":"s"}${L.stk?` (${L.stk} stacked)`:""}</b><div class="small">${fmtFt(d.L-s.open)} of ${fmtFt(d.L)} used, ${fmtFt(s.open)} open at the back. Drag anything to fix it.</div>${L.miss.length?`<div class="small">⚠️ Didn't fit: ${L.miss.map(esc).join(", ")}</div>`:""}${L.nosize.length?`<div class="small">📏 Needs a size first: ${L.nosize.map(esc).join(", ")}</div>`:""}<div class="acts"><button type="button" data-tk="lkeep">Keep it</button><button type="button" class="g" data-tk="lundo">Undo</button><button type="button" class="g" data-tk="lshuf">🔀 Shuffle</button></div></div>`; }
 const tkT={}; let tkDirty=null;
 async function tkSave(p,quiet){ trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(async()=>{ delete tkT[p.id]; try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
 function tkPt(e){ const s=$("#tksvg"); if(!s) return null; const r=s.getBoundingClientRect(), F=+s.dataset.f, vert=!!s.dataset.vert, px=e.clientX-r.left-(+s.dataset.ml), py=e.clientY-r.top-(+s.dataset.mt);
@@ -1190,6 +1215,10 @@ document.addEventListener("click",async e=>{
     $("#tkx").onsubmit=ev=>{ ev.preventDefault(); const li=+$("#txl").value, wi=+$("#txw").value, hi=+$("#txh").value||0; if(!$("#txn").value.trim()||!(li>0&&wi>0)) return toast("Fill in the name and size"); if(!szOk(ev.target,szWarn(li,wi,hi,tkDef(p)))) return; const l=li/12, w=wi/12; Object.assign(pc,{name:$("#txn").value.trim(),l:Math.max(l,w),w:Math.min(l,w),h:hi?hi/12:null,stackable:$("#txs").checked,stackMax:+$("#txsn").value||2}); p.pieces.push(pc); closeSheet(); tkPick=pc.id; tkSave(p); }; return; }
   if(a==="copy"){ const d=tkDef(p), t=`${p.name} · ${d.n}\nLoad in this order, front to back:\n`+tkOrder(p).map((b,i)=>`${i+1}. ${b.name}${tkPacks(p).length>1&&b.key&&b.key[0]==="L"?` [${packs.get(pcPk(p,b))?.name||"list"}]`:""}${tkKids(p,b).length?` (+${tkKids(p,b).map(k=>k.name+(tkPacks(p).length>1&&k.key&&k.key[0]==="L"?` [${packs.get(pcPk(p,k))?.name||"list"}]`:"")).join(", ")} stacked on top)`:""} · ${fmtFt(b.x)} from the front, ${b.y<0.25?"left side":b.y+tkB(b)>d.W-0.25?"right side":"middle"}`).join("\n");
     try{ await navigator.clipboard.writeText(t); toast("Load order copied"); }catch(_){ toast("Couldn't copy"); } return; }
+  if(a==="lucky"){ tkLucky(p); toast(tkLuck.placed?"Packed. Check it, then Keep it or Undo.":"Nothing could be placed"); return; }
+  if(a==="lshuf"){ tkLucky(p,true); return; }
+  if(a==="lundo"){ if(tkLuck&&tkLuck.tid===p.id) p.pieces=JSON.parse(tkLuck.snap); tkLuck=null; tkSel=tkPick=null; tkSave(p); toast("Put back the way it was"); return; }
+  if(a==="lkeep"){ tkLuck=null; render(); toast("Kept"); return; }
   if(a==="clear"){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to clear the deck"; return; } p.pieces.forEach(x=>{x.placed=false;x.on=null;}); tkSel=null; tkSave(p); return; }
   if(a==="del"){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to delete"; return; } try{ await db.collection("packs").doc(p.id).delete(); trucks.delete(p.id); curTruck=null; render(); toast("Plan deleted"); }catch(_){ toast("Couldn't delete"); } return; }
 });
