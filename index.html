@@ -1143,11 +1143,11 @@ function tkAutoPack(p,shuf){
 }
 let tkLuck=null; // {tid, snap, placed, miss, nosize}
 function tkLucky(p,shuf){ const snap=tkLuck&&tkLuck.tid===p.id?tkLuck.snap:JSON.stringify(p.pieces||[]); if(shuf) p.pieces=JSON.parse(snap);
-  const r=tkAutoPack(p,shuf); tkLuck={tid:p.id,snap,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p); }
+  const r=tkAutoPack(p,shuf); tkLuck={tid:p.id,snap,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p,false,1); }
 function tkLuckPanel(p){ if(!tkLuck||tkLuck.tid!==p.id) return ""; const L=tkLuck, s=tkStats(p), d=tkDef(p);
   return `<div class="tkluck"><b>🍀 Packed ${L.placed} item${L.placed===1?"":"s"}${L.stk?` (${L.stk} stacked)`:""}</b><div class="small">${fmtFt(d.L-s.open)} of ${fmtFt(d.L)} used, ${fmtFt(s.open)} open at the back. Drag anything to fix it.</div>${L.miss.length?`<div class="small">⚠️ Didn't fit: ${L.miss.map(esc).join(", ")}</div>`:""}${L.nosize.length?`<div class="small">📏 Needs a size first: ${L.nosize.map(esc).join(", ")}</div>`:""}<div class="acts"><button type="button" data-tk="lkeep">Keep it</button><button type="button" class="g" data-tk="lundo">Undo</button><button type="button" class="g" data-tk="lshuf">🔀 Shuffle</button></div></div>`; }
 const tkT={}; let tkDirty=null;
-async function tkSave(p,quiet){ trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(async()=>{ delete tkT[p.id]; try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
+async function tkSave(p,quiet,lk){ if(!lk&&tkLuck&&tkLuck.tid===p.id) tkLuck=null; trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(async()=>{ delete tkT[p.id]; try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
 function tkPt(e){ const s=$("#tksvg"); if(!s) return null; const r=s.getBoundingClientRect(), F=+s.dataset.f, vert=!!s.dataset.vert, px=e.clientX-r.left-(+s.dataset.ml), py=e.clientY-r.top-(+s.dataset.mt);
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return null; return vert?{u:py/F,v:px/F}:{u:px/F,v:py/F}; }
 const snap=x=>Math.round(x*2)/2;
@@ -1188,7 +1188,7 @@ document.addEventListener("submit",async e=>{ if(e.target.id!=="tksz") return; e
   if(!pc.name) pc.name="Extra"; closeSheet(); tkSave(p); });
 document.addEventListener("click",async e=>{
   const tf=e.target.closest("[data-tkfrom]"); if(tf){ curTruck=null; setView("trucks"); const s=$("#tkp"); if(s) s.value=tf.dataset.tkfrom; return; }
-  const o=e.target.closest("[data-tkopen]"); if(o){ curTruck=o.dataset.tkopen; tkSel=tkPick=null; tkQ=""; tkLF=o.dataset.tklf2||""; if(view!=="trucks") return setView("trucks"); render(); window.scrollTo(0,0); return; }
+  const o=e.target.closest("[data-tkopen]"); if(o){ curTruck=o.dataset.tkopen; tkSel=tkPick=null; tkLuck=null; tkQ=""; tkLF=o.dataset.tklf2||""; if(view!=="trucks") return setView("trucks"); render(); window.scrollTo(0,0); return; }
   const tn=e.target.closest("[data-tknew]"); if(tn){ const pk=tn.dataset.tkpk, t=tn.dataset.tknew, cnt=[...trucks.values()].filter(x=>tkPacks(x).includes(pk)).length; tkLF="";
     const np={id:rid(),type:"truck",pack:pk,truck:t,name:`${packs.get(pk)?.name||"Event"} · Truck ${cnt+1}`,pieces:[],at:Date.now(),by:me}; tkSync(np); curTruck=np.id; tkSel=tkPick=null; tkQ=""; view="trucks"; tkSave(np); window.scrollTo(0,0); toast(`${TRUCKS[t].n} added. Drag an item onto the deck, or tap it then tap the deck.`); return; }
   const tal=e.target.closest("[data-tkaddlist]"); if(tal){ const p=trucks.get(curTruck); if(!p) return; p.packs=[...tkPacks(p),tal.dataset.tkaddlist]; tkSync(p); tkLF=tal.dataset.tkaddlist; closeSheet(); tkSave(p); toast(`Added ${packs.get(tkLF)?.name||"the list"}. Its items are in the tray.`); return; }
@@ -1202,7 +1202,7 @@ document.addEventListener("click",async e=>{
   if(a==="new"){ const pk=$("#tkp").value; if(!pk) return toast("Make a packing list first"); const t=$("#tkt").value, n=$("#tkn").value.trim(), cnt=[...trucks.values()].filter(x=>tkPacks(x).includes(pk)).length;
     const np={id:rid(),type:"truck",pack:pk,truck:t,name:n||`${packs.get(pk)?.name||"Event"} · Truck ${cnt+1}`,pieces:[],at:Date.now(),by:me};
     { const d=TRUCKS[t]; for(const k of ["L","W","H"]){ const v=+$("#tk"+k).value; if(v>0&&v!==d[k]) np[k]=v; } } tkSync(np); curTruck=np.id; tkSel=tkPick=null; tkQ=""; tkSave(np); window.scrollTo(0,0); return; }
-  if(a==="back"){ curTruck=null; tkSel=tkPick=null; render(); return; }
+  if(a==="back"){ curTruck=null; tkSel=tkPick=null; tkLuck=null; render(); return; }
   if(!p) return; const sel=p.pieces.find(x=>x.id===tkSel);
   if(a==="done"){ tkSel=null; render(); return; }
   if(a==="rot"&&sel){ sel.rot=!sel.rot; tkKids(p,sel).forEach(k=>k.rot=sel.rot); const d=tkDef(p); sel.x=Math.min(sel.x,Math.max(0,d.L-tkA(sel))); sel.y=Math.min(sel.y,Math.max(0,d.W-tkB(sel))); tkKids(p,sel).forEach(k=>{k.x=sel.x;k.y=sel.y;}); tkSave(p); return; }
