@@ -79,6 +79,7 @@ details.fsm>summary::after{content:"▸";margin-left:auto;color:var(--mut);trans
 .fsn{display:flex;flex-direction:column;min-width:0}.fdot{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}.fdot.bad{background:var(--bad)}details.fsm.done .fdot{background:var(--mut)}
 .fbody{padding:0 14px 12px;border-top:1px solid var(--line)}.fbody .fh{margin-top:8px}
 .snf{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}.snf input:not([type=file]){width:100%}.snrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.snrow #snn{flex:1 1 200px}.snqi{flex:0 0 110px;width:110px!important}
+h4.sna{margin:14px 0 6px;font-size:15px}.snas{min-height:40px;width:auto;padding:0 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13px;width:150px;max-width:150px;flex:0 0 150px}.snb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#sna{width:100%}
 .snf label.btn,.snb label.btn,.snb a.btn{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;cursor:pointer;text-decoration:none;color:inherit}.snb .small,.snb label.btn{min-height:36px;font-size:14px}
 .snh{display:flex;align-items:center;justify-content:space-between;margin:16px 0 4px}.snh h3{margin:0}
 .snr{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:6px 0}.snt{flex:1;min-width:0}.snb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.snb:empty{display:none}
@@ -714,7 +715,12 @@ document.addEventListener("keydown",e=>{ if(e.target.id!=="pli") return; const b
 document.addEventListener("pointerdown",e=>{ const o=e.target.closest("[data-pladd]"); if(o){ e.preventDefault(); plPick(o.dataset.pladd); return; } if(!e.target.closest(".plwrap")){ const b=$("#plsug"); if(b) b.hidden=true; } });
 document.addEventListener("change",e=>{ if(e.target.id==="fst"){ const m=e.target.closest(".stkrow")?.querySelector(".stkmax"); if(m) m.hidden=!e.target.checked; } if(e.target.id==="txs"){ const m=$("#txsm"); if(m) m.hidden=!e.target.checked; } });
 /* ---------- snacks: shopping list for the runner ---------- */
-const snD={n:"",q:"",l:"",t:""};
+const snD={n:"",q:"",l:"",t:"",a:""};
+/* store areas, in a typical walking order, so the runner shops one section at a time */
+const SNA=[["produce","🥦 Fruit & veggies"],["bakery","🍞 Bread & bakery"],["dairy","🧀 Dairy, deli & eggs"],["meat","🥩 Meat"],["frozen","🧊 Frozen"],["pantry","🥫 Pantry & cereal"],["snacks","🍿 Chips & snacks"],["candy","🍫 Candy & sweets"],["drinks","🥤 Drinks"],["coffee","☕ Coffee & tea"],["paper","🧻 Paper, plates & cleaning"],["other","🛒 Other"]];
+const SNK={produce:/\b(fruit|banana|apple|orange|grape|berr|strawberr|blueberr|avocado|lime|lemon|veg|veggie|carrot|celery|salad|lettuce|tomato|pepper|onion|cucumber|melon|pineapple|clementine|cutie|guac)/,bakery:/\b(bread|bagel|muffin|donut|doughnut|croissant|tortilla|bun|roll|pastr|cake|kolache|cookie cake)/,dairy:/\b(milk|creamer|cheese|yogurt|yoghurt|butter|egg|hummus|deli|turkey|ham|salami|dip|string cheese|half and half)/,meat:/\b(chicken|beef|steak|sausage|bacon|jerky|hot dog|brisket)/,frozen:/\b(frozen|ice cream|popsicle|pizza|burrito|waffle|ice\b|ice bag)/,pantry:/\b(cereal|oat|oatmeal|granola|peanut butter|jelly|pasta|rice|soup|ramen|noodle|honey|sugar|syrup|spice|sauce|ketchup|mustard|mayo|salsa|nutella|pb)/,snacks:/\b(chip|crisp|cracker|pretzel|popcorn|nut|almond|cashew|pistachio|trail mix|bar\b|bars\b|protein bar|granola bar|goldfish|cheez|doritos|cheetos|takis|fritos|pringles|rice cake|veggie straw|snack)/,candy:/\b(candy|chocolate|gum|mint|gummy|gummies|skittles|m&m|reese|twix|snickers|sour patch|cookie|oreo|sweet)/,drinks:/\b(water|soda|coke|sprite|pepsi|dr pepper|topo|la croix|lacroix|sparkling|juice|gatorade|powerade|electrolyte|liquid iv|red bull|monster|celsius|energy|kombucha|beer|seltzer|drink|lemonade|tea bottle)/,coffee:/\b(coffee|espresso|k-cup|kcup|keurig|pod|tea\b|matcha|chai|cold brew)/,paper:/\b(paper|towel|napkin|plate|cup|cups|fork|spoon|knife|utensil|straw|trash bag|bag|soap|sponge|wipe|clorox|lysol|cleaner|dish|foil|ziploc|tissue|kleenex|toilet)/};
+const snArea=x=>x.area||snGuess(x.name);
+function snGuess(n){ n=" "+String(n||"").toLowerCase(); for(const [k,re] of Object.entries(SNK)) if(re.test(n)) return k; return "other"; }
 const snLink=u=>{ u=(u||"").trim(); return !u?"":/^https?:\/\//i.test(u)?u:"https://"+u; };
 const snWhen=t=>t?new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"}):"";
 function vSnacks(){
@@ -724,35 +730,38 @@ function vSnacks(){
     ${x.photo?`<img class="snimg" data-snimg="${esc(x.photo)}" alt="${esc(x.name)}">`:""}
     <div class="snt"><div class="nm">${esc(x.name)}${x.qty?` <span class="snq">${esc(x.qty)}</span>`:""}</div>${x.note?`<div class="small">${esc(x.note)}</div>`:""}
     <div class="small muted">${x.got?`Got by ${esc(x.gotBy||"someone")} · ${snWhen(x.gotAt)}`:`Added by ${esc(x.by||"someone")} · ${snWhen(x.at)}`}</div>
-    <div class="snb">${x.link?`<a class="btn small" href="${esc(x.link)}" target="_blank" rel="noopener">Open link ↗</a>`:""}${x.got?"":`<label class="btn small">📷 ${x.photo?"New photo":"Photo"}<input type="file" accept="image/*" data-snph="${esc(x.id)}" hidden></label>`}</div></div>
+    <div class="snb">${x.got?"":`<select class="snas" data-snarea="${esc(x.id)}" aria-label="Store area for ${esc(x.name)}">${SNA.map(([k,n])=>`<option value="${k}" ${snArea(x)===k?"selected":""}>${n}</option>`).join("")}</select>`}${x.link?`<a class="btn small" href="${esc(x.link)}" target="_blank" rel="noopener">Open link ↗</a>`:""}${x.got?"":`<label class="btn small">📷 ${x.photo?"New photo":"Photo"}<input type="file" accept="image/*" data-snph="${esc(x.id)}" hidden></label>`}</div></div>
     <button type="button" class="g small sndel" data-sndel="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">✕</button></div>`;
-  return `<h2>Snacks</h2><p class="muted">The team adds what we want. The runner checks things off while shopping. A link or photo helps them find the right one.</p>
+  return `<h2>Snacks</h2><p class="muted">The team adds what we want. The list is grouped by store area so the runner can shop one section at a time and check things off. A link or photo helps them find the right one.</p>
   <form id="snf" class="snf"><div class="snrow"><input id="snn" placeholder="What do you want?" value="${esc(snD.n)}" autocomplete="off" aria-label="Item"><input id="snq" placeholder="How many" value="${esc(snD.q)}" aria-label="How many" class="snqi"></div>
   <input id="snl" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Link to it (optional)" value="${esc(snD.l)}" aria-label="Link">
   <input id="snt" placeholder="Note (optional), e.g. the 12-pack" value="${esc(snD.t)}" aria-label="Note">
+  <select id="sna" aria-label="Store area"><option value="">🛒 Store area: pick for me</option>${SNA.map(([k,n])=>`<option value="${k}" ${snD.a===k?"selected":""}>${n}</option>`).join("")}</select>
   <div class="snrow"><label class="btn">📷 Add a photo<input type="file" id="snp" accept="image/*" hidden></label><span id="snpn" class="small muted"></span><button class="p" type="submit" style="margin-left:auto">Add to list</button></div></form>
   ${again.length?`<div class="small muted" style="margin:10px 0 4px">Add again</div><div class="chips">${again.map(x=>`<button type="button" data-snagain="${esc(x.id)}">+ ${esc(x.name)}</button>`).join("")}</div>`:""}
   <div class="snh"><h3>To buy <span class="muted small">${need.length}</span></h3>${need.length?`<button type="button" class="small" data-sncopy="1">Copy list</button>`:""}</div>
-  ${need.length?need.map(row).join(""):`<div class="empty">Nothing on the list. Add something above.</div>`}
+  ${need.length?SNA.map(([k,n])=>{ const L=need.filter(x=>snArea(x)===k); return L.length?`<h4 class="sna">${n} <span class="muted small">${L.length}</span></h4>${L.map(row).join("")}`:""; }).join(""):`<div class="empty">Nothing on the list. Add something above.</div>`}
   ${got.length?`<div class="snh"><h3>Bought <span class="muted small">${got.length}</span></h3><button type="button" class="small" data-snclear="1">Clear bought</button></div>${got.map(row).join("")}`:""}`;
 }
 async function snPhotos(){ for(const im of document.querySelectorAll("img[data-snimg]")){ try{ im.src=await photoUrl(im.dataset.snimg); }catch(_){ im.remove(); } } }
 async function saveSnack(x){ try{ await db.collection("packs").doc(x.id).set(JSON.parse(JSON.stringify({...x,id:undefined}))); snacks.set(x.id,x); render(); return true; }catch(e){ toast("Couldn't save"); return false; } }
 async function snUpload(id,file){ toast("Uploading photo…"); const b=await shrink(file,900), path=`snacks/${id}-${Date.now()}.jpg`; const {error}=await sb.storage.from("photos").upload(path,b,{contentType:"image/jpeg"}); if(error) throw error; return path; }
-document.addEventListener("input",e=>{ const m={snn:"n",snq:"q",snl:"l",snt:"t"}[e.target.id]; if(m) snD[m]=e.target.value; });
+document.addEventListener("input",e=>{ const m={snn:"n",snq:"q",snl:"l",snt:"t",sna:"a"}[e.target.id]; if(m) snD[m]=e.target.value; });
 document.addEventListener("change",async e=>{ if(e.target.id==="snp"){ $("#snpn").textContent=e.target.files[0]?"✓ photo added":""; return; }
+  if(e.target.id==="sna"){ snD.a=e.target.value; return; }
+  const sa=e.target.dataset?.snarea; if(sa){ const x=snacks.get(sa); if(x&&await saveSnack({...x,area:e.target.value})) toast("Moved to "+SNA.find(a=>a[0]===e.target.value)[1].replace(/^\S+ /,"")); return; }
   const id=e.target.dataset?.snph; if(id&&e.target.files[0]){ const x=snacks.get(id); if(!x) return; try{ const old=x.photo; const ph=await snUpload(id,e.target.files[0]); if(await saveSnack({...x,photo:ph})){ toast("Photo saved"); if(old) sb.storage.from("photos").remove([old]).catch(()=>{}); } }catch(_){ toast("Photo didn't upload"); } } });
 document.addEventListener("submit",async e=>{ if(e.target.id!=="snf") return; e.preventDefault(); const name=$("#snn").value.trim(); if(!name){ $("#snn").focus(); return toast("Type what you want first"); }
-  const id=rid(), x={type:"snack",id,name,qty:$("#snq").value.trim(),link:snLink($("#snl").value),note:$("#snt").value.trim(),by:me,at:Date.now(),got:false};
+  const id=rid(), x={type:"snack",id,name,qty:$("#snq").value.trim(),link:snLink($("#snl").value),note:$("#snt").value.trim(),area:$("#sna").value||snGuess(name),by:me,at:Date.now(),got:false};
   const f=$("#snp").files[0]; if(f){ try{ x.photo=await snUpload(id,f); }catch(_){ toast("Photo didn't upload (adding it anyway)"); } }
-  Object.assign(snD,{n:"",q:"",l:"",t:""}); if(await saveSnack(x)){ toast("Added "+name); setTimeout(()=>$("#snn")?.focus(),0); } });
+  Object.assign(snD,{n:"",q:"",l:"",t:"",a:""}); if(await saveSnack(x)){ toast("Added "+name); setTimeout(()=>$("#snn")?.focus(),0); } });
 document.addEventListener("click",async e=>{ const t=e.target.closest("[data-sngot],[data-sndel],[data-snagain],[data-sncopy],[data-snclear],img[data-snimg]"); if(!t) return;
   if(t.dataset.snimg){ const v=document.createElement("div"); v.className="zoomv"; v.innerHTML=`<img src="${esc(t.src)}" alt="${esc(t.alt)}">`; v.onclick=()=>v.remove(); document.body.append(v); return; }
   if(t.dataset.sngot){ const x=snacks.get(t.dataset.sngot); if(x) saveSnack(x.got?{...x,got:false,gotBy:"",gotAt:0}:{...x,got:true,gotBy:me,gotAt:Date.now()}); return; }
   if(t.dataset.snagain){ const x=snacks.get(t.dataset.snagain); if(x&&await saveSnack({...x,got:false,arch:false,gotBy:"",gotAt:0,by:me,at:Date.now()})) toast("Added "+x.name); return; }
   if(t.dataset.sndel){ if(!t.dataset.sure){ t.dataset.sure=1; t.textContent="Remove?"; return; } const x=snacks.get(t.dataset.sndel); try{ await db.collection("packs").doc(x.id).delete(); snacks.delete(x.id); if(x.photo&&![...snacks.values()].some(y=>y.photo===x.photo)) sb.storage.from("photos").remove([x.photo]).catch(()=>{}); render(); }catch(_){ toast("Couldn't remove"); } return; }
   if(t.dataset.snclear){ for(const x of [...snacks.values()].filter(x=>x.got&&!x.arch)) await saveSnack({...x,arch:true}); toast("Cleared. They show under Add again."); return; }
-  if(t.dataset.sncopy){ const L=[...snacks.values()].filter(x=>!x.got&&!x.arch).sort((a,b)=>(a.at||0)-(b.at||0)).map(x=>`• ${x.name}${x.qty?" ("+x.qty+")":""}${x.note?" - "+x.note:""}${x.link?"\n  "+x.link:""}`).join("\n"); try{ await navigator.clipboard.writeText("Snack run:\n"+L); toast("List copied"); }catch(_){ toast("Couldn't copy"); } } });
+  if(t.dataset.sncopy){ const N=[...snacks.values()].filter(x=>!x.got&&!x.arch).sort((a,b)=>(a.at||0)-(b.at||0)), L=SNA.map(([k,n])=>{ const G=N.filter(x=>snArea(x)===k); return G.length?`\n${n}\n`+G.map(x=>`• ${x.name}${x.qty?" ("+x.qty+")":""}${x.note?" - "+x.note:""}${x.link?"\n  "+x.link:""}`).join("\n"):""; }).filter(Boolean).join("\n"); try{ await navigator.clipboard.writeText("Snack run:\n"+L); toast("List copied"); }catch(_){ toast("Couldn't copy"); } } });
 function vBuilds(){
   const A=[...items.values()].filter(i=>i.kind==="build"), q=bQ.trim().toLowerCase(), words=q.split(/\s+/).filter(Boolean);
   const L=A.filter(i=>(!bClient||i.client===bClient)&&(!bFest||(i.festivals||[]).includes(bFest))&&(!q||words.every(w=>hay(i).includes(w))));
