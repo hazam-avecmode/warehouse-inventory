@@ -360,20 +360,21 @@ async function saveItem(it, act, extra){
   if(!db) return toast("Not connected. Sign in to save.");
   { const was=items.get(it.id); if(was&&up(was.loc||"")!==up(it.loc||"")&&up(was.loc2||"")===up(it.loc2||"")) it.loc2=""; } // moved: work out the second spot again
   it.updatedAt=Date.now(); it.updatedBy=me; if(it.kind==="build"||it.kind==="pallet") it.loc2=spots2(it)&&it.loc&&!isBoxTag(it.loc)?(it.loc2&&up(it.loc2)!==up(it.loc)?up(it.loc2):nextBin(it.loc)):"";
-  if(isPal(it)&&oversize(it)&&it.loc&&!isBoxTag(it.loc)&&!isFloor(it.loc)){ toast(`OVERSIZE pallets go on the floor (BLD, OUT or RCV), not ${it.loc}`); return false; }
+  if(isPal(it)&&it.loc&&isBoxTag(it.loc)){ toast(`A pallet can't go inside ${it.loc}. Pick a rack or floor spot, or Limbo.`); return false; }
+  if(isPal(it)&&oversize(it)&&it.loc&&!isFloor(it.loc)){ toast(`OVERSIZE pallets go on the floor (BLD, OUT or RCV), not ${it.loc}`); return false; }
   const base=items.get(it.id), mine=JSON.parse(JSON.stringify({...it,id:undefined}));
   try{ let why="", res;
     for(let tries=0;tries<8;tries++){ why="";
       if(!base&&mine.tag&&!(await tagFree(mine.tag,it.id))){ // a new item whose tag another phone just used: take the next number
-        if(!/^[A-Z]+-\d+$/.test(mine.tag)) { why="tag"; break; } const [P,n]=mine.tag.split("-"); mine.tag=P+"-"+String(+n+1).padStart(4,"0"); if(it.kind==="rental"&&it.id===it.tag) it.id=mine.tag; it.tag=mine.tag; continue; }
+        if(!/^[A-Z]+-\d+$/.test(mine.tag)) { why="tag"; break; } mine.tag=bumpTag(mine.tag); if(it.kind==="rental"&&it.id===it.tag) it.id=mine.tag; it.tag=mine.tag; continue; }
       res=await db.collection("items").doc(it.id).tx(fresh=>{
         if(!base){ if(fresh){ why="id"; return undefined; } return mine; }
         if(!fresh){ why="gone"; return undefined; }
         return mergeItem(base,mine,fresh,act); });
-      if(why==="id"&&it.kind==="rental"&&it.id===it.tag){ const [P,n]=mine.tag.split("-"); mine.tag=P+"-"+String(+n+1).padStart(4,"0"); it.id=it.tag=mine.tag; continue; }
+      if(why==="id"&&it.kind==="rental"&&it.id===it.tag){ mine.tag=bumpTag(mine.tag); it.id=it.tag=mine.tag; continue; }
       break; }
     if(!res){ toast(why==="gone"?"Someone deleted this item on another device":why==="tag"?`Tag ${mine.tag} is already used`:"Couldn't save: this ID is already taken"); return false; }
-    const saved={...res,id:it.id}; items.set(it.id,saved); Object.assign(it,saved);
+    const saved={...res,id:it.id}; items.set(it.id,saved); Object.assign(it,saved); if(!base&&it.tag&&/^[A-Z]+-\d+$/.test(it.tag)&&it.id!==it.tag) await tagSettle(it);
     if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
   catch(e){ toast("Couldn't save: "+(e&&e.message||"no permission")); return false; }
 }
@@ -387,7 +388,12 @@ function mergeItem(base,mine,fresh,act){ // apply only what this phone changed o
     if(k==="status"&&J(base.outs)!==J(mine.outs)) continue; // follows outs
     if(mine[k]===undefined) delete out[k]; else out[k]=mine[k]; }
   return out; }
-async function tagFree(tag,id){ try{ const ids=await db.collection("items").idsWhere("tag",tag); return !ids.some(x=>x!==id); }catch(_){ return true; } }
+async function tagFree(tag,id){ const ids=await db.collection("items").idsWhere("tag",tag); return !ids.some(x=>x!==id); } // errors stop the save
+const bumpTag=t=>{ const [P,n]=t.split("-"); return P+"-"+String(+n+1).padStart(4,"0"); };
+async function tagSettle(it){ // two phones can create the same tag at the same moment: the row with the larger id takes a new number
+  for(let i=0;i<8;i++){ const ids=(await db.collection("items").idsWhere("tag",it.tag)).sort(); if(ids.length<2||ids[0]===it.id) return;
+    let t=bumpTag(it.tag); while(!(await tagFree(t,it.id))) t=bumpTag(t);
+    const r=await db.collection("items").doc(it.id).tx(f=>f?{...f,tag:t}:undefined,{create:false}); if(!r) return; it.tag=t; items.set(it.id,{...items.get(it.id),...r,id:it.id}); toast(`Tag changed to ${t} (another phone took the old one at the same moment)`); } }
 async function addLog(e){ try{ await db.collection("log").doc(rid()).set({t:Date.now(),by:me,...e}); }catch(_){} }
 async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(); items.delete(it.id); await addLog({act:"delete",item:it.id,name:it.name,from:it.loc}); closeSheet(); render(); toast("Deleted"); }catch(e){ toast("Couldn't delete"); } }
 
@@ -1168,20 +1174,27 @@ function tkAutoPack(p,shuf){
   return {placed,miss,nosize};
 }
 let tkLuck=null; // {tid, snap, placed, miss, nosize}
-function tkUnluck(p){ if(!tkLuck||tkLuck.tid!==p.id) return; for(const x of p.pieces||[]){ const o=tkLuck.prev[x.id]; if(o){ for(const k of ["placed","on","x","y","rot"]) delete x[k]; Object.assign(x,o); } } }
+function tkUnluck(p){ if(!tkLuck||tkLuck.tid!==p.id) return; for(const x of p.pieces||[]){ const o=tkLuck.prev[x.id]; if(o&&JS(pickK(x,PG))===JS(tkLuck.after[x.id])){ for(const k of ["placed","on","x","y","rot"]) delete x[k]; Object.assign(x,o); } } }
 function tkLucky(p,shuf){ if(shuf) tkUnluck(p); const prev={}; for(const x of p.pieces||[]) if(!x.placed) prev[x.id]={placed:false,on:x.on??null,x:x.x,y:x.y,rot:x.rot}; for(const k in prev) for(const j in prev[k]) if(prev[k][j]===undefined) delete prev[k][j];
-  const r=tkAutoPack(p,shuf); for(const k in prev) if(!r.placed.some(x=>x.id===k)) delete prev[k]; tkLuck={tid:p.id,prev,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p,false,1); }
+  const r=tkAutoPack(p,shuf); for(const k in prev) if(!r.placed.some(x=>x.id===k)) delete prev[k]; const after={}; for(const x of r.placed) after[x.id]=pickK(x,PG); tkLuck={tid:p.id,prev,after,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p,false,1); }
 function tkLuckPanel(p){ if(!tkLuck||tkLuck.tid!==p.id) return ""; const L=tkLuck, s=tkStats(p), d=tkDef(p);
   return `<div class="tkluck"><b>🍀 Packed ${L.placed} item${L.placed===1?"":"s"}${L.stk?` (${L.stk} stacked)`:""}</b><div class="small">${fmtFt(d.L-s.open)} of ${fmtFt(d.L)} used, ${fmtFt(s.open)} open at the back. Drag anything to fix it.</div>${L.miss.length?`<div class="small">⚠️ Didn't fit: ${L.miss.map(esc).join(", ")}</div>`:""}${L.nosize.length?`<div class="small">📏 Needs a size first: ${L.nosize.map(esc).join(", ")}</div>`:""}<div class="acts"><button type="button" data-tk="lkeep">Keep it</button><button type="button" class="g" data-tk="lundo">Undo</button><button type="button" class="g" data-tk="lshuf">🔀 Shuffle</button></div></div>`; }
 const tkT={}, tkBase=new Map(), tkPend=new Set(), tkGone=new Set(); let tkHeld=null;
 /* Merge this phone's truck changes onto the newest saved copy, piece by piece, so two people can work on one truck. */
-function tkMerge(base,mine,fresh){ const J=x=>JSON.stringify(x), out={...fresh};
-  for(const k of new Set([...Object.keys(base),...Object.keys(mine)])) if(k!=="pieces"&&k!=="id"&&J(base[k])!==J(mine[k])){ if(mine[k]===undefined) delete out[k]; else out[k]=mine[k]; }
-  const B=new Map((base.pieces||[]).map(x=>[x.id,x])), M=new Map((mine.pieces||[]).map(x=>[x.id,x])), res=[];
-  for(const f of fresh.pieces||[]){ const b=B.get(f.id), m=M.get(f.id); if(b&&!m) continue; res.push(m&&(!b||J(b)!==J(m))?m:f); }
-  const have=new Set(res.map(x=>x.id)); for(const m of mine.pieces||[]) if(!have.has(m.id)&&!B.has(m.id)) res.push(m);
+const JS=x=>JSON.stringify(x), pickK=(o,ks)=>ks.map(k=>o?o[k]??null:null);
+function mergeObj(b,m,f,skip){ const o={...f}; for(const k of new Set([...Object.keys(b||{}),...Object.keys(m||{})])){ if(k==="id"||k==="_rev"||(skip&&skip.includes(k))) continue; if(JS(b[k])!==JS(m[k])){ if(m[k]===undefined) delete o[k]; else o[k]=m[k]; } } return o; }
+function mergeList(bl,ml,fl,one){ const B=new Map((bl||[]).map(x=>[x.id,x])), M=new Map((ml||[]).map(x=>[x.id,x])), res=[];
+  for(const f of fl||[]){ const b=B.get(f.id), m=M.get(f.id); if(b&&!m) continue; res.push(!m?f:!b?m:JS(b)===JS(m)?f:one(b,m,f)); }
+  const have=new Set(res.map(x=>x.id)); for(const m of ml||[]) if(!have.has(m.id)&&!B.has(m.id)) res.push(m); return res; }
+const PG=["placed","on","x","y","rot","lv"]; // where a piece sits moves as one group
+function pcMerge(b,m,f){ const o=mergeObj(b,m,f,PG), src=JS(pickK(b,PG))!==JS(pickK(m,PG))?m:f; for(const k of PG){ if(src[k]===undefined) delete o[k]; else o[k]=src[k]; } return o; }
+/* Merge this phone's truck changes onto the newest saved copy, field by field and piece by piece. */
+function tkMerge(base,mine,fresh){ const out=mergeObj(base,mine,fresh,["pieces"]); const res=mergeList(base.pieces,mine.pieces,fresh.pieces,pcMerge);
   const on=new Set(res.filter(x=>x.placed&&!x.on).map(x=>x.id)); for(const x of res) if(x.on&&!on.has(x.on)){ x.on=null; x.placed=false; }
   out.pieces=res; return out; }
+/* Packing lists: merge by line id so two people can add, tick and edit lines at once. */
+function pkMerge(base,mine,fresh){ const out=mergeObj(base,mine,fresh,["lines"]); const ok=l=>(l||[]).every(x=>x.id);
+  out.lines=ok(base.lines)&&ok(mine.lines)&&ok(fresh.lines)?mergeList(base.lines,mine.lines,fresh.lines,mergeObj):JS(base.lines)!==JS(mine.lines)?mine.lines:fresh.lines; return out; }
 async function tkSave(p,quiet,lk){ if(tkGone.has(p.id)) return; if(!lk&&tkLuck&&tkLuck.tid===p.id) tkLuck=null; trucks.set(p.id,p); tkPend.add(p.id); clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(()=>tkWrite(p.id),350); }
 async function tkWrite(id){ delete tkT[id]; const p=trucks.get(id); if(!p||tkGone.has(id)){ tkPend.delete(id); return; }
   const mine=JSON.parse(JSON.stringify({...p,id:undefined})), bs=tkBase.get(id), base=bs?JSON.parse(bs):null, sent=JSON.stringify(mine);
@@ -1192,7 +1205,7 @@ async function tkWrite(id){ delete tkT[id]; const p=trucks.get(id); if(!p||tkGon
     tkBase.set(id,JSON.stringify(res)); const now=trucks.get(id), changed=JSON.stringify({...now,id:undefined})!==sent;
     if(!changed&&!tkDrag){ const nx={...res,id}; if(JSON.stringify(res)!==sent){ trucks.set(id,nx); if(view==="trucks"&&!sheet&&!document.activeElement?.matches?.("#main input,#main select")) render(); } else trucks.set(id,nx); }
     else if(changed) tkSave(now,true,1);
-  }catch(e){ tkPend.delete(id); toast("Couldn't save the truck plan: "+(e&&e.message||"")); } }
+  }catch(e){ if(e&&e.busy&&trucks.get(id)){ tkT[id]=setTimeout(()=>tkWrite(id),1500+Math.random()*1500); return; } tkPend.delete(id); toast("Couldn't save the truck plan: "+(e&&e.message||"")); } }
 function tkTake(all){ // newest trucks from the database; keep local copies that still have unsaved edits
   if(tkDrag){ tkHeld=all; return; } tkHeld=null; const nt=new Map();
   for(const p of all){ if(tkGone.has(p.id)) continue; if(tkPend.has(p.id)&&trucks.has(p.id)){ nt.set(p.id,trucks.get(p.id)); continue; } nt.set(p.id,p); tkBase.set(p.id,JSON.stringify({...p,id:undefined})); }
@@ -1373,7 +1386,12 @@ function vPackOne(p){
   <h3>Walking order</h3>${found.map(line).join("")||`<div class="empty">Nothing matched yet.</div>`}</div></div>
   <div class="acts"><button class="g" data-act="delpack">Delete this list</button></div>`}`;
 }
-async function savePack(p){ try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); packs.set(p.id,p); render(); return true; }catch(e){ toast("Couldn't save the list"); return false; } }
+const pkBase=new Map();
+async function savePack(p){ const mine=JSON.parse(JSON.stringify({...p,id:undefined})), bs=pkBase.get(p.id), base=bs?JSON.parse(bs):null;
+  try{ let gone=false; const res=await db.collection("packs").doc(p.id).tx(fresh=>{ if(!fresh){ if(base){ gone=true; return undefined; } return mine; } return base?pkMerge(base,mine,fresh):mine; },{create:!base});
+    if(!res){ if(gone){ packs.delete(p.id); toast("This list was deleted on another device"); render(); } return false; }
+    pkBase.set(p.id,JSON.stringify(res)); const nx={...res,id:p.id}; packs.set(p.id,nx); Object.assign(p,nx); render(); return true; }
+  catch(e){ toast(e&&e.busy?e.message:"Couldn't save the list"); return false; } }
 async function makePack(){
   const raw=$("#pt").value.split(SPLITRE).map(s=>s.trim()).filter(s=>s&&!/^#+\s/.test(s)); if(!raw.length) return toast("Paste the list from the canvas first"); const cv=$("#pc").value.trim(); if(cv&&!/^https:\/\/[\w.-]*slack\.com\//i.test(cv)) return toast("That doesn't look like a Slack link");
   const lines=raw.map(parseLine).filter(l=>l.text).map(l=>{ const c=candidates(l.text,1)[0]; return {...l,item:c?c.id:null,done:false}; });
@@ -1845,7 +1863,7 @@ document.addEventListener("submit", async e=>{
     const id=prev?prev.id:(o.kind==="rental"&&o.tag&&!items.has(o.tag)?o.tag:rid());
     if(prev&&isCont(prev)&&prev.tag&&up(prev.tag)!==up(o.tag||"")){ const old=up(prev.tag); for(const c of [...items.values()].filter(x=>up(x.loc)===old)) await saveItem({...c,loc:o.tag||""},"move",{from:old,to:o.tag||"Limbo"}); }
     const it={...(prev||{}),...o,id}; if(!isPal(it)){ delete it.pallet; it.loc2=""; } if(it.kind==="rental"){ it.status=it.status||"In"; if(!prev||!it.home||prev.status!=="Out") it.home=it.loc; }
-    if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(id); if(wantPrint) printLabel(items.get(id)); } }
+    if(await saveItem(it,prev?(prev.loc!==it.loc?"move":"edit"):"add",prev?{from:prev.loc,to:it.loc}:{to:it.loc})){ toast("Saved"); openItem(it.id); if(wantPrint&&items.get(it.id)) printLabel(items.get(it.id)); } }
   if(f.id==="ffm"){ const name=$("#ffn").value.trim(); if(!name) return toast("Give the festival a name");
     const prev=f.dataset.id?fests.get(f.dataset.id):null, lines=[...f.querySelectorAll("[data-fq]")].map(i=>({item:i.dataset.fq,qty:num(i.value),sent:false})).filter(l=>l.qty>0);
     const fest={...(prev||{}),id:prev?prev.id:rid(),type:"festival",name,date:$("#ffd").value,lines,createdAt:prev?.createdAt||Date.now(),by:me};
@@ -1876,7 +1894,7 @@ function start(u){
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
     if(!sheet) render(); if(first){ route(); setTimeout(fillInkLinks,1500); } },
     err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
-  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); tkTake(all.filter(p=>p.type==="truck")); snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((((view==="pack"||view==="giveaways")&&!document.activeElement?.matches?.("#main input,#main textarea"))||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
+  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); for(const p of packs.values()) pkBase.set(p.id,JSON.stringify({...p,id:undefined})); tkTake(all.filter(p=>p.type==="truck")); snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((((view==="pack"||view==="giveaways")&&!document.activeElement?.matches?.("#main input,#main textarea"))||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
 }
 (async()=>{
