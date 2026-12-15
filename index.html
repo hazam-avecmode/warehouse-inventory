@@ -366,11 +366,12 @@ async function saveItem(it, act, extra){
     for(let tries=0;tries<8;tries++){ why="";
       if(!base&&mine.tag&&!(await tagFree(mine.tag,it.id))){ // a new item whose tag another phone just used: take the next number
         if(!/^[A-Z]+-\d+$/.test(mine.tag)) { why="tag"; break; } mine.tag=bumpTag(mine.tag); if(it.kind==="rental"&&it.id===it.tag) it.id=mine.tag; it.tag=mine.tag; continue; }
-      res=await db.collection("items").doc(it.id).tx(fresh=>{
+      try{ res=await db.collection("items").doc(it.id).tx(fresh=>{
         if(!base){ if(fresh){ why="id"; return undefined; } return mine; }
         if(!fresh){ why="gone"; return undefined; }
         const m=mergeItem(base,mine,fresh,act); if(isPal(m)){ if(!spots2(m)||!m.loc||isBoxTag(m.loc)) m.loc2=""; else if(!m.loc2||up(m.loc2)===up(m.loc)) m.loc2=nextBin(m.loc); }
-        const bad=itemBad(m); if(bad){ why="bad"; badMsg=bad; return undefined; } return m; });
+        const bad=itemBad(m); if(bad){ why="bad"; badMsg=bad; return undefined; } return m; }); }
+      catch(e){ if(e&&e.tagTaken&&!base&&/^[A-Z]+-\d+$/.test(mine.tag)){ const old=mine.tag; mine.tag=bumpTag(old); if(it.id===old) it.id=mine.tag; it.tag=mine.tag; continue; } throw e; } // the database refused a duplicate tag: take the next number
       if(why==="id"&&it.kind==="rental"&&it.id===it.tag){ mine.tag=bumpTag(mine.tag); it.id=it.tag=mine.tag; continue; }
       break; }
     if(!res){ toast(why==="bad"?badMsg+" (someone changed it on another device at the same time)":why==="gone"?"Someone deleted this item on another device":why==="tag"?`Tag ${mine.tag} is already used`:"Couldn't save: this ID is already taken"); return false; }

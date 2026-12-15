@@ -28,7 +28,10 @@ window.makeStore = function (sb) {
                   if (opt.create === false) return undefined;
                   const { error: e2 } = await sb.from(name).insert({ id, data: out, updated_at: now });
                   if (!e2) return nd;
-                  if (e2.code === "23505") continue; // someone created it first: read again
+                  if (e2.code === "23505") {
+                    if (/items_tag_unique/.test((e2.message || "") + (e2.details || ""))) { const err = new Error("That tag is already used"); err.tagTaken = true; throw err; }
+                    continue; // someone created this id first: read again
+                  }
                   throw e2;
                 }
                 let u = sb.from(name).update({ data: out, updated_at: now }).eq("id", id);
