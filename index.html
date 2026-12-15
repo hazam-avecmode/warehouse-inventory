@@ -358,11 +358,36 @@ async function decode(file){
 /* ---------- data writes ---------- */
 async function saveItem(it, act, extra){
   if(!db) return toast("Not connected. Sign in to save.");
+  { const was=items.get(it.id); if(was&&up(was.loc||"")!==up(it.loc||"")&&up(was.loc2||"")===up(it.loc2||"")) it.loc2=""; } // moved: work out the second spot again
   it.updatedAt=Date.now(); it.updatedBy=me; if(it.kind==="build"||it.kind==="pallet") it.loc2=spots2(it)&&it.loc&&!isBoxTag(it.loc)?(it.loc2&&up(it.loc2)!==up(it.loc)?up(it.loc2):nextBin(it.loc)):"";
-  try{ await db.collection("items").doc(it.id).set(JSON.parse(JSON.stringify({...it,id:undefined}))); items.set(it.id,{...it});
+  if(isPal(it)&&oversize(it)&&it.loc&&!isBoxTag(it.loc)&&!isFloor(it.loc)){ toast(`OVERSIZE pallets go on the floor (BLD, OUT or RCV), not ${it.loc}`); return false; }
+  const base=items.get(it.id), mine=JSON.parse(JSON.stringify({...it,id:undefined}));
+  try{ let why="", res;
+    for(let tries=0;tries<8;tries++){ why="";
+      if(!base&&mine.tag&&!(await tagFree(mine.tag,it.id))){ // a new item whose tag another phone just used: take the next number
+        if(!/^[A-Z]+-\d+$/.test(mine.tag)) { why="tag"; break; } const [P,n]=mine.tag.split("-"); mine.tag=P+"-"+String(+n+1).padStart(4,"0"); if(it.kind==="rental"&&it.id===it.tag) it.id=mine.tag; it.tag=mine.tag; continue; }
+      res=await db.collection("items").doc(it.id).tx(fresh=>{
+        if(!base){ if(fresh){ why="id"; return undefined; } return mine; }
+        if(!fresh){ why="gone"; return undefined; }
+        return mergeItem(base,mine,fresh,act); });
+      if(why==="id"&&it.kind==="rental"&&it.id===it.tag){ const [P,n]=mine.tag.split("-"); mine.tag=P+"-"+String(+n+1).padStart(4,"0"); it.id=it.tag=mine.tag; continue; }
+      break; }
+    if(!res){ toast(why==="gone"?"Someone deleted this item on another device":why==="tag"?`Tag ${mine.tag} is already used`:"Couldn't save: this ID is already taken"); return false; }
+    const saved={...res,id:it.id}; items.set(it.id,saved); Object.assign(it,saved);
     if(act) await addLog({act,item:it.id,name:it.name,...extra}); render(); return true; }
   catch(e){ toast("Couldn't save: "+(e&&e.message||"no permission")); return false; }
 }
+const DQ=new Set(["pull","receive","used","returned","broken","fixed","out","in"]); // number changes here are "add/remove N", not "set to N"
+function mergeItem(base,mine,fresh,act){ // apply only what this phone changed onto the newest copy
+  const out={...fresh}, J=x=>JSON.stringify(x);
+  for(const k of new Set([...Object.keys(base),...Object.keys(mine)])){ if(k==="id"||J(base[k])===J(mine[k])) continue;
+    if(k==="updatedAt"||k==="updatedBy"){ out[k]=mine[k]; continue; }
+    if(DQ.has(act)&&typeof mine[k]==="number"&&typeof base[k]==="number"){ out[k]=num(fresh[k])+(mine[k]-base[k]); if(k==="qty") out[k]=Math.max(0,out[k]); continue; }
+    if(k==="outs"){ const b=base.outs||{}, m=mine.outs||{}, o={...(fresh.outs||{})}; for(const j of new Set([...Object.keys(b),...Object.keys(m)])) o[j]=num(o[j])+num(m[j])-num(b[j]); setOuts(out,o); if(mine.status==="Repair") out.status="Repair"; continue; }
+    if(k==="status"&&J(base.outs)!==J(mine.outs)) continue; // follows outs
+    if(mine[k]===undefined) delete out[k]; else out[k]=mine[k]; }
+  return out; }
+async function tagFree(tag,id){ try{ const ids=await db.collection("items").idsWhere("tag",tag); return !ids.some(x=>x!==id); }catch(_){ return true; } }
 async function addLog(e){ try{ await db.collection("log").doc(rid()).set({t:Date.now(),by:me,...e}); }catch(_){} }
 async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(); items.delete(it.id); await addLog({act:"delete",item:it.id,name:it.name,from:it.loc}); closeSheet(); render(); toast("Deleted"); }catch(e){ toast("Couldn't delete"); } }
 
@@ -996,7 +1021,7 @@ const tkLCol=(p,pk)=>TKLC[Math.max(0,tkPacks(p).indexOf(pk))%TKLC.length];
 let tkLF="";
 function ensureLineIds(pk){ // give every line a stable id so truck plans survive adds and removes
   if(pk.lines.every(l=>l.id)) return; const map={}; pk.lines.forEach((l,i)=>{ if(!l.id){ const old=lineKey(l,i); l.id=rid()+i; map[old]=lineKey(l,i); } });
-  for(const t of trucks.values()) if(tkPacks(t).includes(pk.id)){ let ch=false; (t.pieces||[]).forEach(x=>{ if(map[x.key]){ x.key=map[x.key]; ch=true; } }); if(ch) tkSave(t,true); } }
+  for(const t of trucks.values()) if(tkPacks(t).includes(pk.id)){ let ch=false; (t.pieces||[]).forEach(x=>{ if(map[x.key]&&pcPk(t,x)===pk.id){ x.key=map[x.key]; ch=true; } }); if(ch) tkSave(t,true); } }
 async function addLines(pk,raw){ ensureLineIds(pk); const ls=raw.split(SPLITRE).map(x=>x.trim()).filter(Boolean).map(parseLine).filter(l=>l.text);
   if(!ls.length) return false; for(const l of ls){ const c=candidates(l.text,1)[0]; pk.lines.push({...l,id:rid(),item:c?c.id:null,done:false}); } return savePack({...pk}); }
 function tkSync(p){ // make sure every packing list line has a piece
@@ -1005,21 +1030,22 @@ function tkSync(p){ // make sure every packing list line has a piece
   const live=new Set(P.map(x=>x.id)), keys=new Set(); P.forEach(pk=>pk.lines.forEach((l,i)=>{ if(l.item) keys.add(pk.id+"|"+lineKey(l,i)); }));
   const gone=p.pieces.filter(x=>x.key&&x.key[0]==="L"&&live.has(pcPk(p,x))&&!keys.has(pcPk(p,x)+"|"+x.key));
   for(const g of gone){ for(const k of p.pieces.filter(x=>x.on===g.id)){ k.on=null; k.placed=false; } } if(gone.length){ p.pieces=p.pieces.filter(x=>!gone.includes(x)); ch=true; }
-  P.forEach(pk=>pk.lines.forEach((l,i)=>{ if(!l.item) return; const key=lineKey(l,i); if(p.pieces.some(x=>x.key===key&&pcPk(p,x)===pk.id)) return; const it=items.get(l.item), sz=itemSize(it);
+  P.forEach(pk=>pk.lines.forEach((l,i)=>{ if(!l.item) return; const key=lineKey(l,i), ex=p.pieces.find(x=>x.key===key&&pcPk(p,x)===pk.id); if(ex){ const q=l.qty>1?l.qty:0; if((ex.qty||0)!==q){ ex.qty=q; ch=true; } return; } const it=items.get(l.item), sz=itemSize(it);
     p.pieces.push({id:rid(),key,pk:pk.id,item:l.item,name:it?it.name:l.text,qty:l.qty>1?l.qty:0,l:sz?sz.l:0,w:sz?sz.w:0,h:sz?sz.h:null,placed:false}); ch=true; }));
   for(const pc of p.pieces){ if(!pc.item||pc.own) continue; const it=items.get(pc.item), sz=itemSize(it); if(!sz) continue; // follow the item's saved size
     if(Math.abs(sz.l-pc.l)>1e-6||Math.abs(sz.w-pc.w)>1e-6||(sz.h||null)!==(pc.h||null)||(it.name&&it.name!==pc.name)){ Object.assign(pc,{l:sz.l,w:sz.w,h:sz.h||null,name:it.name||pc.name}); ch=true; } }
   return ch; }
 const tkA=pc=>pc.rot?pc.w:pc.l, tkB=pc=>pc.rot?pc.l:pc.w;
 const tkBases=p=>(p.pieces||[]).filter(x=>x.placed&&!x.on);
-const tkKids=(p,b)=>(p.pieces||[]).filter(x=>x.placed&&x.on===b.id);
+const tkKids=(p,b)=>(p.pieces||[]).filter(x=>x.placed&&x.on===b.id).sort((a,c)=>(a.lv||0)-(c.lv||0)); // bottom to top
 function tkTaken(p){ const s=new Set(), mine=tkPacks(p); for(const o of trucks.values()) if(o.id!==p.id&&tkPacks(o).some(x=>mine.includes(x))) (o.pieces||[]).forEach(x=>{ if(x.placed&&x.key&&x.key[0]==="L") s.add(pcPk(o,x)+"|"+x.key); }); return s; }
 function tkBad(p,b){ const d=tkDef(p), a=tkA(b), w=tkB(b), e=1e-6;
   if(b.x<-e||b.y<-e||b.x+a>d.L+e||b.y+w>d.W+e) return "hangs off the deck";
   const hit=(x,y,A,B)=>b.x<x+A-e&&x<b.x+a-e&&b.y<y+B-e&&y<b.y+w-e;
   for(const o of tkBases(p)) if(o!==b&&hit(o.x,o.y,tkA(o),tkB(o))) return "overlaps "+o.name;
   for(const [x,y,A,B] of d.wells||[]) if(hit(x,y,A,B)) return "sits on a wheel well";
-  const H=[b,...tkKids(p,b)].reduce((n,x)=>n+(x.h||0),0); if(H>d.H+e) return `stack is ${fmtFt(H)} tall, the truck fits ${fmtFt(d.H)}`;
+  const S=[b,...tkKids(p,b)]; for(let i=1;i<S.length;i++) if(S[i].l>S[i-1].l+e||S[i].w>S[i-1].w+e) return `${S[i].name} hangs over ${S[i-1].name} in the stack`;
+  const H=S.reduce((n,x)=>n+(x.h||0),0); if(H>d.H+e) return `stack is ${fmtFt(H)} tall, the truck fits ${fmtFt(d.H)}`;
   return ""; }
 const fmtFt=f=>{ const t=Math.round(f*12), F=Math.floor(t/12), I=t%12; return !F?`${I}″`:I?`${F}′${I}″`:`${F} ft`; };
 function tkStats(p){ const d=tkDef(p), B=tkBases(p), area=B.reduce((n,b)=>n+tkA(b)*tkB(b),0), end=B.reduce((m,b)=>Math.max(m,b.x+tkA(b)),0), all=(p.pieces||[]).length, on=(p.pieces||[]).filter(x=>x.placed).length;
@@ -1133,8 +1159,8 @@ function tkAutoPack(p,shuf){
   const placed=[], miss=[];
   for(const pc of pcs){ let ok=false;
     if(tkStackable(pc)){ for(const b of tkBases(p)){ const st=[b,...tkKids(p,b)]; if(st.some(x=>!tkStackable(x))) continue; const lim=Math.min(...[...st,pc].map(tkStackMax)); if(st.length>=lim) continue;
-        if(!(pc.l<=b.l+e&&pc.w<=b.w+e)) continue; const H=st.reduce((n,x)=>n+(x.h||0),0)+(pc.h||0); if(H>d.H+e) continue;
-        Object.assign(pc,{placed:true,on:b.id,x:b.x,y:b.y,rot:b.rot}); ok=true; break; } }
+        const top=st[st.length-1]; if(!(pc.l<=top.l+e&&pc.w<=top.w+e)) continue; if([...st,pc].some(x=>!(x.h>0))) continue; const H=st.reduce((n,x)=>n+(x.h||0),0)+(pc.h||0); if(H>d.H+e) continue;
+        Object.assign(pc,{placed:true,on:b.id,x:b.x,y:b.y,rot:b.rot,lv:st.length}); ok=true; break; } }
     if(!ok){ if((pc.h||0)>d.H+e){ miss.push([pc,"taller than the truck"]); continue; }
       search: for(let x=0;x<=d.L+e;x+=S){ for(const rot of [false,true]){ const A=rot?pc.w:pc.l, B=rot?pc.l:pc.w; for(let y=0;y<=d.W-B+e;y+=S){ if(free(x,y,A,B)){ Object.assign(pc,{placed:true,on:null,x,y,rot}); ok=true; break search; } } } } }
     if(ok) placed.push(pc); else miss.push([pc,"no room left"]); }
@@ -1142,12 +1168,37 @@ function tkAutoPack(p,shuf){
   return {placed,miss,nosize};
 }
 let tkLuck=null; // {tid, snap, placed, miss, nosize}
-function tkLucky(p,shuf){ const snap=tkLuck&&tkLuck.tid===p.id?tkLuck.snap:JSON.stringify(p.pieces||[]); if(shuf) p.pieces=JSON.parse(snap);
-  const r=tkAutoPack(p,shuf); tkLuck={tid:p.id,snap,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p,false,1); }
+function tkUnluck(p){ if(!tkLuck||tkLuck.tid!==p.id) return; for(const x of p.pieces||[]){ const o=tkLuck.prev[x.id]; if(o){ for(const k of ["placed","on","x","y","rot"]) delete x[k]; Object.assign(x,o); } } }
+function tkLucky(p,shuf){ if(shuf) tkUnluck(p); const prev={}; for(const x of p.pieces||[]) if(!x.placed) prev[x.id]={placed:false,on:x.on??null,x:x.x,y:x.y,rot:x.rot}; for(const k in prev) for(const j in prev[k]) if(prev[k][j]===undefined) delete prev[k][j];
+  const r=tkAutoPack(p,shuf); for(const k in prev) if(!r.placed.some(x=>x.id===k)) delete prev[k]; tkLuck={tid:p.id,prev,placed:r.placed.length,stk:r.placed.filter(x=>x.on).length,miss:r.miss.map(([x,w])=>x.name+": "+w),nosize:r.nosize.map(x=>x.name)}; tkSel=tkPick=null; tkSave(p,false,1); }
 function tkLuckPanel(p){ if(!tkLuck||tkLuck.tid!==p.id) return ""; const L=tkLuck, s=tkStats(p), d=tkDef(p);
   return `<div class="tkluck"><b>🍀 Packed ${L.placed} item${L.placed===1?"":"s"}${L.stk?` (${L.stk} stacked)`:""}</b><div class="small">${fmtFt(d.L-s.open)} of ${fmtFt(d.L)} used, ${fmtFt(s.open)} open at the back. Drag anything to fix it.</div>${L.miss.length?`<div class="small">⚠️ Didn't fit: ${L.miss.map(esc).join(", ")}</div>`:""}${L.nosize.length?`<div class="small">📏 Needs a size first: ${L.nosize.map(esc).join(", ")}</div>`:""}<div class="acts"><button type="button" data-tk="lkeep">Keep it</button><button type="button" class="g" data-tk="lundo">Undo</button><button type="button" class="g" data-tk="lshuf">🔀 Shuffle</button></div></div>`; }
-const tkT={}; let tkDirty=null;
-async function tkSave(p,quiet,lk){ if(!lk&&tkLuck&&tkLuck.tid===p.id) tkLuck=null; trucks.set(p.id,p); tkDirty=p.id; clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(async()=>{ delete tkT[p.id]; try{ await db.collection("packs").doc(p.id).set(JSON.parse(JSON.stringify({...p,id:undefined}))); }catch(_){ toast("Couldn't save the truck plan"); } setTimeout(()=>{ if(tkDirty===p.id) tkDirty=null; },1500); },350); }
+const tkT={}, tkBase=new Map(), tkPend=new Set(), tkGone=new Set(); let tkHeld=null;
+/* Merge this phone's truck changes onto the newest saved copy, piece by piece, so two people can work on one truck. */
+function tkMerge(base,mine,fresh){ const J=x=>JSON.stringify(x), out={...fresh};
+  for(const k of new Set([...Object.keys(base),...Object.keys(mine)])) if(k!=="pieces"&&k!=="id"&&J(base[k])!==J(mine[k])){ if(mine[k]===undefined) delete out[k]; else out[k]=mine[k]; }
+  const B=new Map((base.pieces||[]).map(x=>[x.id,x])), M=new Map((mine.pieces||[]).map(x=>[x.id,x])), res=[];
+  for(const f of fresh.pieces||[]){ const b=B.get(f.id), m=M.get(f.id); if(b&&!m) continue; res.push(m&&(!b||J(b)!==J(m))?m:f); }
+  const have=new Set(res.map(x=>x.id)); for(const m of mine.pieces||[]) if(!have.has(m.id)&&!B.has(m.id)) res.push(m);
+  const on=new Set(res.filter(x=>x.placed&&!x.on).map(x=>x.id)); for(const x of res) if(x.on&&!on.has(x.on)){ x.on=null; x.placed=false; }
+  out.pieces=res; return out; }
+async function tkSave(p,quiet,lk){ if(tkGone.has(p.id)) return; if(!lk&&tkLuck&&tkLuck.tid===p.id) tkLuck=null; trucks.set(p.id,p); tkPend.add(p.id); clearTimeout(tkT[p.id]); if(!quiet) render(); tkT[p.id]=setTimeout(()=>tkWrite(p.id),350); }
+async function tkWrite(id){ delete tkT[id]; const p=trucks.get(id); if(!p||tkGone.has(id)){ tkPend.delete(id); return; }
+  const mine=JSON.parse(JSON.stringify({...p,id:undefined})), bs=tkBase.get(id), base=bs?JSON.parse(bs):null, sent=JSON.stringify(mine);
+  try{ const res=await db.collection("packs").doc(id).tx(fresh=>{ if(tkGone.has(id)) return undefined; if(!fresh) return base?undefined:mine; return base?tkMerge(base,mine,fresh):mine; },{create:!base});
+    if(tkT[id]) return; // more edits came in while saving: the next save carries them
+    tkPend.delete(id);
+    if(!res){ if(!tkGone.has(id)){ trucks.delete(id); tkBase.delete(id); if(curTruck===id){ curTruck=null; toast("This truck plan was deleted on another device"); } render(); } return; }
+    tkBase.set(id,JSON.stringify(res)); const now=trucks.get(id), changed=JSON.stringify({...now,id:undefined})!==sent;
+    if(!changed&&!tkDrag){ const nx={...res,id}; if(JSON.stringify(res)!==sent){ trucks.set(id,nx); if(view==="trucks"&&!sheet&&!document.activeElement?.matches?.("#main input,#main select")) render(); } else trucks.set(id,nx); }
+    else if(changed) tkSave(now,true,1);
+  }catch(e){ tkPend.delete(id); toast("Couldn't save the truck plan: "+(e&&e.message||"")); } }
+function tkTake(all){ // newest trucks from the database; keep local copies that still have unsaved edits
+  if(tkDrag){ tkHeld=all; return; } tkHeld=null; const nt=new Map();
+  for(const p of all){ if(tkGone.has(p.id)) continue; if(tkPend.has(p.id)&&trucks.has(p.id)){ nt.set(p.id,trucks.get(p.id)); continue; } nt.set(p.id,p); tkBase.set(p.id,JSON.stringify({...p,id:undefined})); }
+  for(const id of tkPend) if(!nt.has(id)&&trucks.has(id)&&!tkBase.has(id)) nt.set(id,trucks.get(id)); // brand new, not saved yet
+  trucks=nt; }
+function tkFlush(){ if(tkHeld&&!tkDrag){ const a=tkHeld; tkHeld=null; tkTake(a); if(view==="trucks"&&!sheet) render(); } }
 function tkPt(e){ const s=$("#tksvg"); if(!s) return null; const r=s.getBoundingClientRect(), F=+s.dataset.f, vert=!!s.dataset.vert, px=e.clientX-r.left-(+s.dataset.ml), py=e.clientY-r.top-(+s.dataset.mt);
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) return null; return vert?{u:py/F,v:px/F}:{u:px/F,v:py/F}; }
 const snap=x=>Math.round(x*2)/2;
@@ -1156,8 +1207,8 @@ function tkPlace(p,pc,pt){ const d=tkDef(p), A=tkA(pc), B=tkB(pc);
   if(tgt&&tkStackable(pc)&&tkStackable(tgt)&&!tkKids(p,pc).length){ const st=[tgt,...tkKids(p,tgt)];
     if(st.some(x=>!tkStackable(x))){ toast("Something in that stack can't have things on top"); return false; }
     const lim=Math.min(...[...st,pc].map(tkStackMax)); if(st.length>=lim){ toast(`That stack is already ${st.length} high, the most it can take is ${lim}`); return false; }
-    const fits=(pc.l<=tgt.l+1e-6&&pc.w<=tgt.w+1e-6); if(!fits){ toast(`${pc.name} is bigger than ${tgt.name}, so it can't sit on top`); return false; }
-    Object.assign(pc,{placed:true,on:tgt.id,x:tgt.x,y:tgt.y,rot:tgt.rot}); return true; }
+    const top=st[st.length-1], fits=(pc.l<=top.l+1e-6&&pc.w<=top.w+1e-6); if(!fits){ toast(`${pc.name} is bigger than ${top.name}, so it can't sit on top`); return false; }
+    Object.assign(pc,{placed:true,on:tgt.id,x:tgt.x,y:tgt.y,rot:tgt.rot,lv:(top.lv||0)+1}); return true; }
   const x=Math.min(Math.max(0,snap(pt.u-A/2)),Math.max(0,d.L-A)), y=Math.min(Math.max(0,snap(pt.v-B/2)),Math.max(0,d.W-B)), dx=x-(pc.x||0), dy=y-(pc.y||0);
   const kids=pc.placed?tkKids(p,pc):[]; Object.assign(pc,{placed:true,on:null,x,y}); kids.forEach(k=>{k.x=x;k.y=y;k.rot=pc.rot;}); return true; }
 const inch=f=>f?Math.round(f*12):"";
@@ -1217,10 +1268,10 @@ document.addEventListener("click",async e=>{
     try{ await navigator.clipboard.writeText(t); toast("Load order copied"); }catch(_){ toast("Couldn't copy"); } return; }
   if(a==="lucky"){ tkLucky(p); toast(tkLuck.placed?"Packed. Check it, then Keep it or Undo.":"Nothing could be placed"); return; }
   if(a==="lshuf"){ tkLucky(p,true); return; }
-  if(a==="lundo"){ if(tkLuck&&tkLuck.tid===p.id) p.pieces=JSON.parse(tkLuck.snap); tkLuck=null; tkSel=tkPick=null; tkSave(p); toast("Put back the way it was"); return; }
+  if(a==="lundo"){ tkUnluck(p); tkLuck=null; tkSel=tkPick=null; tkSave(p); toast("Put back the way it was"); return; }
   if(a==="lkeep"){ tkLuck=null; render(); toast("Kept"); return; }
   if(a==="clear"){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to clear the deck"; return; } p.pieces.forEach(x=>{x.placed=false;x.on=null;}); tkSel=null; tkSave(p); return; }
-  if(a==="del"){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to delete"; return; } try{ await db.collection("packs").doc(p.id).delete(); trucks.delete(p.id); curTruck=null; render(); toast("Plan deleted"); }catch(_){ toast("Couldn't delete"); } return; }
+  if(a==="del"){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to delete"; return; } tkGone.add(p.id); clearTimeout(tkT[p.id]); delete tkT[p.id]; tkPend.delete(p.id); try{ await db.collection("packs").doc(p.id).delete(); trucks.delete(p.id); tkBase.delete(p.id); curTruck=null; render(); toast("Plan deleted"); }catch(_){ tkGone.delete(p.id); toast("Couldn't delete"); } return; }
 });
 // pointer: tap deck to place, drag pieces, drag chips (mouse)
 document.addEventListener("pointerdown",e=>{ if(view!=="trucks"||!curTruck) return; const p=trucks.get(curTruck); if(!p) return;
@@ -1231,14 +1282,14 @@ document.addEventListener("pointerdown",e=>{ if(view!=="trucks"||!curTruck) retu
 document.addEventListener("pointermove",e=>{ if(!tkDrag) return; const dx=e.clientX-tkDrag.x0, dy=e.clientY-tkDrag.y0; if(!tkDrag.moved&&Math.hypot(dx,dy)<6) return; tkDrag.moved=true; e.preventDefault();
   if(tkDrag.kind==="pc"){ const tr=$(".tktray.fixed"), bot=tr?tr.getBoundingClientRect().top:innerHeight; if(e.clientY>bot-50) window.scrollBy(0,14); else if(e.clientY<60) window.scrollBy(0,-14); const sdy=dy+window.scrollY-tkDrag.sy0; tkDrag.g.setAttribute("transform",`translate(${dx} ${sdy})`); tkDrag.g.style.opacity=.8; }
   else{ const tr=$(".tktray.fixed"), top=tr?tr.getBoundingClientRect().top:innerHeight; if(e.clientY<top-10&&e.clientY>top-60) window.scrollBy(0,14); else if(e.clientY<60) window.scrollBy(0,-14); let gh=$("#tkghost"); if(!gh){ gh=document.createElement("div"); gh.id="tkghost"; gh.className="tkghost"; const pc=trucks.get(curTruck).pieces.find(x=>x.id===tkDrag.id); gh.textContent=pc?pc.name:""; document.body.append(gh); } gh.style.left=e.clientX+8+"px"; gh.style.top=e.clientY+8+"px"; } },{passive:false});
-document.addEventListener("pointerup",e=>{ const d=tkDrag; if(!d) return; $("#tkghost")?.remove(); const p=trucks.get(curTruck); if(!p){ tkDrag=null; return; } const pc=p.pieces.find(x=>x.id===d.id);
-  if(d.kind==="pc"){ tkDrag=null; if(!d.moved){ if(tkPick){ const pt=tkPt(e), np=p.pieces.find(x=>x.id===tkPick); if(pt&&np&&tkPlace(p,np,pt)){ tkPick=null; tkSel=null; tkSave(p); } return; } tkSel=tkSel===d.id?null:d.id; render(); return; }
+document.addEventListener("pointerup",e=>{ const d=tkDrag; if(!d) return; $("#tkghost")?.remove(); const p=trucks.get(curTruck); if(!p){ tkDrag=null; tkFlush(); return; } const pc=p.pieces.find(x=>x.id===d.id);
+  if(d.kind==="pc"){ tkDrag=null; setTimeout(tkFlush,0); if(!d.moved){ if(tkPick){ const pt=tkPt(e), np=p.pieces.find(x=>x.id===tkPick); if(pt&&np&&tkPlace(p,np,pt)){ tkPick=null; tkSel=null; tkSave(p); } return; } tkSel=tkSel===d.id?null:d.id; render(); return; }
     if(!pc){ render(); return; } const s=$("#tksvg"), F=+s.dataset.f, vert=!!s.dataset.vert, sy=window.scrollY-(d.sy0||0), du=(vert?e.clientY-d.y0+sy:e.clientX-d.x0)/F, dv=(vert?e.clientX-d.x0:e.clientY-d.y0+sy)/F;
     tkPlace(p,pc,{u:pc.x+tkA(pc)/2+du,v:pc.y+tkB(pc)/2+dv}); tkSel=pc.on?null:pc.id; tkSave(p); return; }
-  if(d.kind==="chip"){ setTimeout(()=>tkDrag=null,0); if(!d.moved) return; tkDragEnd=Date.now(); const pt=tkPt(e); if(pt&&pc&&pc.l&&tkPlace(p,pc,pt)){ tkPick=null; tkSel=null; tkSave(p); } } });
+  if(d.kind==="chip"){ setTimeout(()=>{ tkDrag=null; tkFlush(); },0); if(!d.moved) return; tkDragEnd=Date.now(); const pt=tkPt(e); if(pt&&pc&&pc.l&&tkPlace(p,pc,pt)){ tkPick=null; tkSel=null; tkSave(p); } } });
 document.addEventListener("touchmove",e=>{ if(tkDrag&&(tkDrag.kind==="pc"||tkDrag.moved)) e.preventDefault(); },{passive:false});
-document.addEventListener("pointercancel",()=>{ if(tkDrag){ const k=tkDrag.kind; tkDrag=null; $("#tkghost")?.remove(); if(k==="pc") render(); } });
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState!=="hidden") return; for(const id of Object.keys(tkT)){ clearTimeout(tkT[id]); delete tkT[id]; const p=trucks.get(id); if(p) db.collection("packs").doc(id).set(JSON.parse(JSON.stringify({...p,id:undefined}))).catch(()=>{}); } });
+document.addEventListener("pointercancel",()=>{ if(tkDrag){ const k=tkDrag.kind; tkDrag=null; $("#tkghost")?.remove(); if(k==="pc") render(); tkFlush(); } });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState!=="hidden") return; for(const id of Object.keys(tkT)){ clearTimeout(tkT[id]); tkWrite(id); } });
 let tkRz=null; window.addEventListener("resize",()=>{ if(view!=="trucks"||!curTruck) return; clearTimeout(tkRz); tkRz=setTimeout(()=>{ if(!sheet) render(); },200); });
 
 const ORDER=["RCV","MAT","WLD","WOD","CNC","SML","RNT","ARC","BLD","GVY","OUT"];
@@ -1246,9 +1297,9 @@ const walkKey=c=>{ c=up(c); const i=ORDER.indexOf(c.split("-")[0]); return Strin
 const STOP=new Set(["the","a","an","of","for","and","with","to","x","pcs","pc","ea","each","qty"]);
 const stem=w=>w.length>3&&w.endsWith("s")&&!w.endsWith("ss")?w.slice(0,-1):w;
 function parseLine(raw){
-  let t=raw.replace(/^\s*(?:[-*•◦▪]|\[\s?[xX]?\s?\]|☐|☑|✅|\d+[.)])\s*/,"").trim(); let qty=1, m;
-  if((m=t.match(/^(\d+)\s*(?:x|×)?\s+(.+)$/i))){ qty=+m[1]; t=m[2]; }
-  else if((m=t.match(/^(.+?)\s*(?:[x×]\s*(\d+)|\((\d+)\))$/i))){ t=m[1]; qty=+(m[2]||m[3]); }
+  let t=raw.replace(/^\s*(?:[-*•◦▪]|\[\s?[xX]?\s?\]|☐|☑|✅|\d+[.)](?=\s))\s*/,"").trim(); let qty=1, m;
+  if((m=t.match(/^(\d{1,3}(?:,\d{3})+|\d+)\s*(?:x|×)?\s+(.+)$/i))){ qty=+m[1].replace(/,/g,""); t=m[2]; }
+  else if((m=t.match(/^(.+?)(?:\s+[x×]\s*(\d+)|\s*×\s*(\d+)|\s*\((\d+)\))$/i))){ t=m[1]; qty=+(m[2]||m[3]||m[4]); }
   return {text:t.trim(),qty};
 }
 function candidates(text,n){
@@ -1825,7 +1876,7 @@ function start(u){
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
     if(!sheet) render(); if(first){ route(); setTimeout(fillInkLinks,1500); } },
     err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
-  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); if(!tkDrag){ const nt=new Map(all.filter(p=>p.type==="truck").map(p=>[p.id,p])); if(tkDirty&&trucks.has(tkDirty)) nt.set(tkDirty,trucks.get(tkDirty)); trucks=nt; } snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((((view==="pack"||view==="giveaways")&&!document.activeElement?.matches?.("#main input,#main textarea"))||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
+  db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); tkTake(all.filter(p=>p.type==="truck")); snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((((view==="pack"||view==="giveaways")&&!document.activeElement?.matches?.("#main input,#main textarea"))||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
 }
 (async()=>{
