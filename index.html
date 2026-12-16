@@ -391,6 +391,7 @@ function mergeItem(base,mine,fresh,act){ // apply only what this phone changed o
     if(DQ.has(act)&&typeof mine[k]==="number"&&typeof base[k]==="number"){ out[k]=num(fresh[k])+(mine[k]-base[k]); if(k==="qty") out[k]=Math.max(0,out[k]); continue; }
     if(k==="outs"){ const b=base.outs||{}, m=mine.outs||{}, o={...(fresh.outs||{})}; for(const j of new Set([...Object.keys(b),...Object.keys(m)])) o[j]=num(o[j])+num(m[j])-num(b[j]); setOuts(out,o); if(mine.status==="Repair") out.status="Repair"; continue; }
     if(k==="status"&&J(base.outs)!==J(mine.outs)) continue; // follows outs
+    if(k==="pulls"){ out.pulls=mergeList(base.pulls,mine.pulls,fresh.pulls,mergeObj); continue; } // traveling Ropak lines merge one by one
     if(mine[k]===undefined) delete out[k]; else out[k]=mine[k]; }
   return out; }
 async function tagFree(tag,id){ const ids=await db.collection("items").idsWhere("tag",tag); return !ids.some(x=>x!==id); } // errors stop the save
@@ -406,7 +407,7 @@ async function delItem(it){ try{ await db.collection("items").doc(it.id).delete(
 
 /* ---------- views ---------- */
 function goHome(){ q=""; kindF=""; setView("find"); }
-function setView(v){ if(v==="builds"){ v="pallets"; pT="build"; } view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
+function setView(v){ if(v==="builds"){ v="pallets"; pT="build"; } if(v!=="travel") trPB=false; view=v; sheet=null; $("#ov").innerHTML=""; render(); window.scrollTo(0,0); }
 function render(){ _ct=null;
   $("#cmds").innerHTML=`<button data-act="new">+ Add item</button><button data-tab="find" class="${view==="find"?"on":""}">Search inventory</button><button data-tab="map" class="mapcmd${view==="map"?" on":""}">🗺️ Map</button>`;
   const nl=[...items.values()].filter(noHome).length, badge={snacks:[...snacks.values()].filter(x=>!x.got&&!x.arch).length,limbo:nl,vinyl:vLowN(),materials:mLowN(),p3d:p3LowN()}, cnt=n=>n?` <span class="cnt">${n}</span>`:"", cg=groupOf(view);
@@ -1390,8 +1391,8 @@ document.addEventListener("click",async e=>{ if(view!=="travel") return; const g
   if((b=g("[data-trrm]"))){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again"; return; } const x=(t.pulls||[]).find(y=>y.id===b.dataset.trrm); await trSave({...t,pulls:(t.pulls||[]).filter(y=>y.id!==b.dataset.trrm)},"edit",{note:`took ${x?x.name:"an item"} off ${t.tag}${x&&x.done?", put back in "+x.from:""}`}); return; }
   if((b=g("[data-trhome]"))){ trPB=true; render(); window.scrollTo(0,0); return; }
   if((b=g("[data-trbk]"))){ await trSave({...t,pulls:(t.pulls||[]).map(x=>x.id===b.dataset.trbk?{...x,back:!x.back}:x)},null); return; }
-  if((b=g("[data-trpbdone]"))){ const ps=t.pulls||[], back=ps.filter(x=>x.done&&x.back), left=ps.filter(x=>x.done&&!x.back);
-    if(await trSave({...t,pulls:left},back.length?"move":null,{note:`put back ${back.map(x=>x.qty+" × "+x.name+" → "+trTo(x)).join(", ")}`})){ trPB=false; render(); toast(left.length?`${back.length} put back. ${left.length} still to put back.`:`All put back.`); } return; }
+  if((b=g("[data-trpbdone]"))){ const ps=t.pulls||[], back=ps.filter(x=>x.done&&x.back), left=ps.filter(x=>x.done&&!x.back).length?ps.filter(x=>!(x.done&&x.back)):[];
+    if(await trSave({...t,pulls:left},back.length?"move":null,{note:`put back ${back.map(x=>x.qty+" × "+x.name+" → "+trTo(x)).join(", ")}`})){ trPB=false; render(); toast(left.some(x=>x.done)?`${back.length} put back. ${left.filter(x=>x.done).length} still to put back.`:`All put back. The pick list is cleared.`); } return; }
   if((b=g("[data-trdel]"))){ if((t.pulls||[]).length) return toast("Put everything back first"); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to delete"; return; } await delItem(t); curTravel=null; render(); return; }
 });
 function vPack(){
@@ -1968,7 +1969,7 @@ function start(u){
   db=makeStore(sb); render();
   const timer=setTimeout(()=>{ if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Still connecting…</b><br>Check your internet connection, then reload the page.</div>`; },10000);
   db.collection("items").onSnapshot(s=>{ clearTimeout(timer); items=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}])); const first=!loaded; loaded=true;
-    if(!sheet) render(); if(first){ route(); setTimeout(fillInkLinks,1500); } },
+    if(!sheet){ const ae=document.activeElement; if(view==="travel"&&ae&&ae.matches&&ae.matches("#main input,#main select")){ if(ae.id==="trq"&&items.get(curTravel)&&$("#trres")) $("#trres").innerHTML=trResults(items.get(curTravel)); } else render(); } if(first){ route(); setTimeout(fillInkLinks,1500); } },
     err=>{ clearTimeout(timer); if(!loaded) $("#main").innerHTML=`<div class="empty"><b>Couldn't load the inventory.</b><br>${esc(err&&err.message||"Unknown error")}</div>`; });
   db.collection("packs").onSnapshot(s=>{ const all=s.docs.map(d=>({...d.data(),id:d.id})); packs=new Map(all.filter(p=>!["festival","snack","truck"].includes(p.type)).map(p=>[p.id,p])); for(const p of packs.values()) pkBase.set(p.id,JSON.stringify({...p,id:undefined})); tkTake(all.filter(p=>p.type==="truck")); snacks=new Map(all.filter(p=>p.type==="snack").map(p=>[p.id,p])); fests=new Map(all.filter(p=>p.type==="festival").map(p=>[p.id,p])); if((((view==="pack"||view==="giveaways")&&!document.activeElement?.matches?.("#main input,#main textarea"))||(view==="snacks"&&!document.activeElement?.closest?.("#snf"))||(view==="trucks"&&!tkDrag&&!document.activeElement?.matches?.("#main input,#main select")))&&!sheet) render(); },()=>{});
   db.collection("log").orderBy("t","desc").limit(150).onSnapshot(s=>{ logs=s.docs.map(d=>d.data()); if(view==="log"&&!sheet) render(); },()=>{});
