@@ -45,7 +45,7 @@ label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px;font-weigh
 @media(max-width:699px){.subtabs{gap:6px;padding:8px 6px 10px}.subtabs a{padding:7px 11px;font-size:14px}.tabs{justify-content:space-between;padding:0 4px}.tabs a{padding:12px 6px 10px;font-size:15px}.tabs a .cnt{font-size:11px}}
 main{max-width:760px;margin:auto;padding:16px 16px 80px}main.wide{max-width:1400px}@media(max-width:759px){body.tkmode .top{position:static}}
 html.tkmode,html.tkmode body{overscroll-behavior-y:contain} /* no pull-to-refresh while dragging on the truck deck */
-.tklucky{width:100%;margin:4px 0 6px;font-weight:700;background:#eaf7ee;border:1.5px solid #2a9d55;color:#1d6b3a}.tkluck{background:#eaf7ee;border:1.5px solid #2a9d55;border-radius:10px;padding:8px 10px;margin:4px 0 8px}.tkluck .small{margin-top:3px}.tkluck .acts{margin-top:6px;flex-wrap:nowrap;gap:6px}.tkluck .acts button{flex:1;padding:8px 4px;min-height:0}.qpick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px;grid-column:1/-1}.qpick button{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}.qpick button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tkchip{touch-action:pan-x} #tksvg [data-pc]{touch-action:none}
+.tklucky{width:100%;margin:4px 0 6px;font-weight:700;background:#eaf7ee;border:1.5px solid #2a9d55;color:#1d6b3a}.tkluck{background:#eaf7ee;border:1.5px solid #2a9d55;border-radius:10px;padding:8px 10px;margin:4px 0 8px}.tkluck .small{margin-top:3px}.tkluck .acts{margin-top:6px;flex-wrap:nowrap;gap:6px}.tkluck .acts button{flex:1;padding:8px 4px;min-height:0}.trr{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:6px 0}.trr .g1{flex:1;display:flex;flex-direction:column;min-width:0}.trr .trn{width:64px}.trr.done{opacity:.75}.trck{width:34px;height:34px;min-height:0;border-radius:8px;border:2px solid var(--ink);background:#fff;font-weight:900;padding:0}.trck.on{background:#2a9d55;border-color:#2a9d55;color:#fff}#trq{width:100%}.qpick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px;grid-column:1/-1}.qpick button{min-height:36px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px}.qpick button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.tkchip{touch-action:pan-x} #tksvg [data-pc]{touch-action:none}
 .search{display:flex;gap:8px;background:var(--bg);padding:6px 0 10px}
 .search input{font-size:18px;min-height:54px;border-width:2px;border-color:var(--ink)}
 .search button{min-height:54px}
@@ -240,7 +240,7 @@ function nextBin(code){ const p=up(code||"").split("-"); if(p.length!==4) return
 const spotsOf=it=>[spotOf(it),up(it.loc2||"")].filter(Boolean);
 function locHtml(it,big){ const b=boxOf(it); if(!b&&it.loc2) return label(it.loc,big)+`<div class="small muted" style="margin-top:2px">+ ${esc(it.loc2)} (${esc(palLabel(it)||"2 spots")})</div>`; return b?`<span class="boxchip" data-open="${esc(b.id)}">${cIcon(b)} ${esc(b.tag)}</span>${big?"":"<br>"}${label(b.loc,big)}`:label(it.loc,big); }
 const TABS = [["limbo","Limbo"],["map","Map"],["builds","Builds"],["clients","Clients"],["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"],["rentals","Rentals"],["giveaways","Giveaways"],["pack","Packing"],["guide","Guide"],["log","Activity"],["setup","Setup"]];
-const GROUPS=[["storage","Storage",[["limbo","Limbo"],["ropaks","Ropaks"],["pallets","Pallets"],["rentals","Rentals"],["giveaways","Giveaways"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["pack","Packing"],["trucks","Trucks"]]],["more","More",[["snacks","Snacks"],["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
+const GROUPS=[["storage","Storage",[["limbo","Limbo"],["ropaks","Ropaks"],["pallets","Pallets"],["rentals","Rentals"],["giveaways","Giveaways"]]],["supplies","Supplies",[["materials","Materials"],["vinyl","Vinyl & print"],["p3d","3D printing"]]],["events","Events",[["pack","Packing"],["trucks","Trucks"],["travel","Traveling"]]],["more","More",[["snacks","Snacks"],["clients","Clients"],["log","Activity"],["guide","Guide"],["setup","Setup"]]]];
 const groupOf=v=>GROUPS.find(g=>g[2].some(([k])=>k===v));
 function lastSub(g){ try{ const v=localStorage.getItem("sub-"+g[0]); if(g[2].some(([k])=>k===v)) return v; }catch(_){} return g[2][0][0]; }
 const PLAN_URL = "https://claude.ai/artifact/VAb6GNKGyXo8E9Ab5k1XTa";
@@ -416,7 +416,7 @@ function render(){ _ct=null;
   setTimeout(()=>{ const st=$("#subtabs"), a=st&&st.querySelector("a.on"); if(a&&st.scrollWidth>st.clientWidth) { const r=a.getBoundingClientRect(), R=st.getBoundingClientRect(); st.scrollLeft+=r.left-R.left-(st.clientWidth-r.width)/2; } },0); /* only scroll the tab strip sideways; scrollIntoView also moved the page and made the truck deck jump */
   const m=$("#main"); m.classList.toggle("wide",view==="trucks"&&!!curTruck); document.body.classList.toggle("tkmode",view==="trucks"&&!!curTruck); document.documentElement.classList.toggle("tkmode",view==="trucks"&&!!curTruck);
   if(!loaded){ m.innerHTML=`<p class="muted">Loading inventory…</p>`; return; }
-  m.innerHTML = ({trucks:vTrucks,snacks:vSnacks,ropaks:()=>vCont("box"),pallets:()=>vCont("pallet"),clients:vClients,builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
+  m.innerHTML = ({trucks:vTrucks,travel:vTravel,snacks:vSnacks,ropaks:()=>vCont("box"),pallets:()=>vCont("pallet"),clients:vClients,builds:vBuilds,p3d:vP3d,vinyl:vVinyl,limbo:vLimbo,find:vFind,materials:vMat,pack:vPack,map:vMap,rentals:vRentals,giveaways:vGive,log:vLog,guide:vGuide,setup:vSetup}[view])();
   if(view==="find"){ const i=$("#q"); i.value=q; }
   if(view==="snacks") snPhotos();
   if(view==="setup"){ previewLabels(); if($("#lfmt")) $("#lfmt").value=lfmt(); }
@@ -456,7 +456,7 @@ function resList(list){
   if(!q&&!kindF) return summaryHtml()+`<h3 class="subh" style="margin-top:18px">Recently changed</h3>`+list.slice(0,5).map(i=>rowHtml(i)).join("");
   return spot + (list.length ? (q?"":`<p class="small muted">Recently changed</p>`)+list.map(findRow).join("") : `<div class="empty">Nothing matches “${esc(q)}”. Try fewer words.</div>`);
 }
-const noHome=it=>!["vinyl","psheet","ink","supply","consum","screw","filament","print3d","sup3d"].includes(it.kind)&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
+const noHome=it=>!it.travel&&!["vinyl","psheet","ink","supply","consum","screw","filament","print3d","sup3d"].includes(it.kind)&&(!up(it.loc||"")||(isBoxTag(it.loc)&&!boxOf(it)));
 let limboQ="", limboK="";
 function vLimbo(){
   const all=[...items.values()].filter(noHome), qq=limboQ.trim().toLowerCase();
@@ -1336,6 +1336,57 @@ function candidates(text,n){
   return [...items.values()].map(it=>{ const h=hay(it).split(/[^a-z0-9]+/).map(stem), hs=hay(it); let hit=0; for(const w of ws) if(h.includes(w)||hs.includes(w)) hit++;
     return [hit/ws.length+(it.name.toLowerCase()===text.toLowerCase()?1:0),it]; }).filter(x=>x[0]>=.5).sort((a,b)=>b[0]-a[0]).slice(0,n||5).map(x=>x[1]);
 }
+/* ---------- traveling Ropaks: a Ropak packed per event from items that live elsewhere ---------- */
+let curTravel=null, trQ="";
+const travels=()=>[...items.values()].filter(i=>i.travel);
+function trOut(id){ const r=[]; for(const t of travels()) for(const x of t.pulls||[]) if(x.item===id) r.push([t,x]); return r; } // [[travel Ropak, pull]]
+const trOutN=id=>trOut(id).reduce((n,[,x])=>n+num(x.qty),0);
+function trWhere(it){ const b=boxOf(it); return b?`📦 ${b.tag}${b.name&&b.name!==b.tag?" "+b.name:""}${b.loc?" ("+b.loc+")":""}`:it.loc?up(it.loc):"Limbo"; }
+const trHave=it=>it.qty!=null&&it.qty!==""?num(it.qty):null;
+function trResults(t){ const q=trQ.trim(); if(!q) return `<p class="small muted" style="margin:6px 0 0">Type to find items in other Ropaks, shelves and Limbo.</p>`;
+  const R=candidates(q,12).filter(i=>i.id!==t.id&&!i.travel&&!isCont(i)&&!["vinyl","psheet","ink"].includes(i.kind));
+  return R.map(i=>{ const have=trHave(i), out=trOutN(i.id), left=have==null?null:Math.max(0,have-out);
+    return `<div class="trr"><div class="g1"><b>${esc(i.name)}</b><span class="small muted">${esc(trWhere(i))}${left!=null?` · ${left} free`:""}${out?` · ${out} already in traveling Ropaks`:""}</span></div><input type="number" inputmode="numeric" min="1" class="trn" data-trn="${esc(i.id)}" value="1" aria-label="How many"><button type="button" class="p" data-tradd="${esc(i.id)}">+ Add</button></div>`; }).join("")||`<p class="small muted">Nothing matches.</p>`; }
+function vTravel(){
+  const t=curTravel&&items.get(curTravel);
+  if(!t){ const L=travels().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)), P=[...packs.values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    return `<h2>🧳 Traveling Ropaks</h2><p class="small muted">A Ropak packed for one event with things pulled from other Ropaks and shelves. It goes on the event's packing list, so it loads onto the truck. After the event, put everything back in one tap.</p>
+    <div class="note"><div class="grid2"><div><label for="trpk">For which packing list?</label><select id="trpk"><option value="">No list</option>${P.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div><div><label for="trnm">Name (optional)</label><input id="trnm" placeholder="e.g. ACL audio Ropak"></div></div><div class="acts"><button class="p" data-trnew="1">+ Traveling Ropak</button></div></div>
+    ${L.map(x=>{ const ps=x.pulls||[], d=ps.filter(p=>p.done).length; return `<div class="row" tabindex="0" data-tropen="${esc(x.id)}"><div><div class="nm">🧳 ${esc(x.tag||"")} · ${esc(x.name)}</div><div class="sub">${x.pk&&packs.get(x.pk)?esc(packs.get(x.pk).name)+" · ":""}${ps.length?`${d} of ${ps.length} pulled`:"Empty"}</div></div></div>`; }).join("")||`<div class="empty">No traveling Ropaks yet.</div>`}`; }
+  const ps=t.pulls||[], d=ps.filter(p=>p.done).length, pk=t.pk&&packs.get(t.pk);
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="g" data-trback="1">← All traveling Ropaks</button>${pk?`<button class="g" data-trlist="${esc(pk.id)}">📋 ${esc(pk.name)}</button>`:""}</div>
+  <h2>🧳 ${esc(t.name)}</h2><p class="small muted">Tag ${esc(t.tag||"")}${pk?` · on the ${esc(pk.name)} packing list, so it shows up on its trucks`:""}${t.loc?` · now at ${esc(up(t.loc))}`:""}</p>
+  <div class="note"><input type="search" id="trq" placeholder="Search items to add (mic, cords, sandbags…)" value="${esc(trQ)}" autocomplete="off" aria-label="Search items to add"><div id="trres">${trResults(t)}</div></div>
+  <h3>In this Ropak <span class="small muted">${d} of ${ps.length} pulled</span></h3>
+  ${ps.map(x=>{ const i=items.get(x.item); return `<div class="trr${x.done?" done":""}"><button type="button" class="trck${x.done?" on":""}" data-trdone="${esc(x.id)}" aria-label="${x.done?"Mark not pulled":"Mark pulled"}">${x.done?"✓":""}</button><div class="g1"><b>${esc(num(x.qty))} × ${esc(i?i.name:x.name||"Deleted item")}</b><span class="small muted">${x.done?`pulled from ${esc(x.from||"?")}${x.by?" by "+esc(x.by):""}`:`go get it from ${esc(i?trWhere(i):x.from||"?")}`}</span></div><button type="button" class="g small" data-trrm="${esc(x.id)}" aria-label="Take off this list">✕</button></div>`; }).join("")||`<div class="empty">Empty. Search above to add things.</div>`}
+  <div class="acts" style="margin-top:12px"><button data-tritem="${esc(t.id)}">Open item / print label</button>${ps.length?`<button data-trhome="1">↩ Event over: put everything back</button>`:""}<button class="g" data-trdel="1">Delete this traveling Ropak</button></div>`; }
+async function trSave(t,act,extra){ return saveItem(t,act||"edit",extra||{}); }
+document.addEventListener("input",e=>{ if(e.target.id!=="trq") return; trQ=e.target.value; const t=items.get(curTravel); if(t&&$("#trres")) $("#trres").innerHTML=trResults(t); });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-tropen2]"); if(!b) return; curTravel=b.dataset.tropen2; trQ=""; closeSheet(); setView("travel"); });
+document.addEventListener("click",async e=>{ if(view!=="travel") return; const g=(a)=>e.target.closest(a);
+  let b;
+  if((b=g("[data-trnew]"))){ b.disabled=true; const pk=$("#trpk").value, P=packs.get(pk), nm=$("#trnm").value.trim()||`${P?P.name:"Event"} traveling Ropak`;
+    const it={id:rid(),kind:"box",travel:true,name:nm,tag:nextTag("box"),loc:"",pk:pk||"",pulls:[],createdAt:Date.now()};
+    if(!(await saveItem(it,"add",{to:"Traveling"}))){ b.disabled=false; return; }
+    if(P){ ensureLineIds(P); await savePack({...P,lines:[...P.lines,{id:rid(),text:nm,qty:1,item:it.id,done:false}]}); }
+    curTravel=it.id; trQ=""; render(); window.scrollTo(0,0); toast(P?`Made ${it.tag} and added it to ${P.name}`:`Made ${it.tag}`); return; }
+  if((b=g("[data-tropen]"))){ curTravel=b.dataset.tropen; trQ=""; render(); window.scrollTo(0,0); return; }
+  if((b=g("[data-trlist]"))){ curPack=b.dataset.trlist; setView("pack"); return; }
+  if((b=g("[data-trback]"))){ curTravel=null; render(); return; }
+  if((b=g("[data-tritem]"))){ openItem(b.dataset.tritem); return; }
+  const t=curTravel&&items.get(curTravel); if(!t) return;
+  if((b=g("[data-tradd]"))){ const i=items.get(b.dataset.tradd); if(!i) return; const n=Math.max(1,Math.floor(num($(`[data-trn="${b.dataset.tradd}"]`)?.value||1)));
+    const have=trHave(i), out=trOutN(i.id); if(have!=null&&n>have-out&&!b.dataset.sure){ b.dataset.sure=1; b.textContent="Only "+Math.max(0,have-out)+" free. Add anyway?"; return; }
+    const ps=[...(t.pulls||[])], ex=ps.find(x=>x.item===i.id&&!x.done);
+    if(ex) ex.qty=num(ex.qty)+n; else ps.push({id:rid(),item:i.id,name:i.name,qty:n,from:trWhere(i),done:false,at:Date.now()});
+    if(await trSave({...t,pulls:ps},"edit",{note:`added ${n} × ${i.name}`})){ toast(`Added ${n} × ${i.name}. Tick it when you pull it.`); const q=$("#trq"); if(q) q.focus(); } return; }
+  if((b=g("[data-trdone]"))){ const ps=(t.pulls||[]).map(x=>x.id===b.dataset.trdone?{...x,done:!x.done,by:x.done?"":me,from:x.done?x.from:(items.get(x.item)?trWhere(items.get(x.item)):x.from),pulledAt:Date.now()}:x);
+    const x=ps.find(y=>y.id===b.dataset.trdone); await trSave({...t,pulls:ps},"move",{from:x.from,to:t.tag,qty:x.qty,note:x.done?`pulled ${x.qty} × ${x.name} into ${t.tag}`:`unpulled ${x.name}`}); return; }
+  if((b=g("[data-trrm]"))){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again"; return; } const x=(t.pulls||[]).find(y=>y.id===b.dataset.trrm); await trSave({...t,pulls:(t.pulls||[]).filter(y=>y.id!==b.dataset.trrm)},"edit",{note:`took ${x?x.name:"an item"} off ${t.tag}${x&&x.done?", put back in "+x.from:""}`}); return; }
+  if((b=g("[data-trhome]"))){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again: everything goes back where it came from"; return; }
+    const ps=t.pulls||[]; if(await trSave({...t,pulls:[]},"move",{note:`put back ${ps.filter(x=>x.done).map(x=>x.qty+" × "+x.name+" → "+x.from).join(", ")}`})) toast(`Done. Put ${ps.filter(x=>x.done).length} things back where they came from.`); return; }
+  if((b=g("[data-trdel]"))){ if((t.pulls||[]).length) return toast("Put everything back first"); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to delete"; return; } await delItem(t); curTravel=null; render(); return; }
+});
 function vPack(){
   if(curPack&&packs.has(curPack)) return vPackOne(packs.get(curPack));
   const ps=[...packs.values()].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
@@ -1514,7 +1565,8 @@ function openItem(id){
   const dlx=[["Kind",KINDS[it.kind]],["Client",it.kind==="build"?it.client:""],["Festivals",(it.festivals||[]).join(", ")],["Pallet",it.kind==="build"||it.kind==="pallet"?palText(it):""],["How many",it.kind==="rental"&&it.qty!=null?it.qty:""],["Material",it.kind==="material"&&it.mform?MFORMS[it.mform]:""],["Thickness",it.thick],["Size",it.mform==="sheet"?it.size:""],["Length",it.mform!=="sheet"?it.length:""],["Tag",it.tag],["Home spot",it.kind==="rental"&&it.home!==it.loc?it.home:""],["Job",it.job],["Client",it.client],["Campaign",it.campaign],["Per case",it.perCase],["Reorder at",it.min?it.min+" "+(it.unit||(it.kind==="giveaway"?"cases":"")):""],["Keywords",it.keywords],["Notes",it.notes],["Last change",it.updatedAt?ago(it.updatedAt)+(it.updatedBy?" by "+who(it.updatedBy):""):""]].filter(r=>r[1]);
   openSheet(`<div class="shead"><div><h2>${esc(it.name)}</h2>${badge(it)}</div>${X}</div>
   <div class="photo" id="ph" data-pid="${esc(id)}">${it.photo?`<div class="ph-img"><span class="muted small">Loading photo…</span></div>`:""}<button type="button" class="${isCont(it)&&!it.photo?"p":""}" data-photo="${esc(id)}">📷 ${it.photo?"Retake photo":isCont(it)?"Take a top-down photo":"Add a photo"}</button></div>
-  ${isCont(it)?(()=>{ const c=contents(it); return `<h3>${it.kind==="pallet"?"On this pallet":"Inside this Ropak"} <span class="muted small">${c.length} item${c.length===1?"":"s"}</span></h3>
+  ${it.travel?`<div class="repbox"><div><b>🧳 Traveling Ropak</b><span class="small muted">${(it.pulls||[]).length} things on its pick list</span></div><button class="p" data-tropen2="${esc(it.id)}">Open pick list</button></div>`:trOut(it.id).length?`<div class="repbox"><div><b>${trOutN(it.id)} in traveling Ropaks</b><span class="small muted">${trOut(it.id).map(([t,x])=>`${num(x.qty)} ${x.done?"in":"set aside for"} 🧳 ${esc(t.tag)} ${esc(t.name)}`).join(" · ")}${trHave(it)!=null?` · ${Math.max(0,trHave(it)-trOutN(it.id))} still here`:""}</span></div></div>`:""}
+  ${isCont(it)&&!it.travel?(()=>{ const c=contents(it); return `<h3>${it.kind==="pallet"?"On this pallet":"Inside this Ropak"} <span class="muted small">${c.length} item${c.length===1?"":"s"}</span></h3>
     ${c.map(i=>`<div class="lim">${rowHtml(i,true)}<div style="display:flex;gap:6px;align-items:center">${boxQty(i)}<button data-takeout="${esc(i.id)}">${boxQty(i)?"Take all out":"Take out"}</button></div></div>`).join("")||`<div class="empty">Empty. Scan items in, or add new ones.</div>`}
     <form class="note quick" data-qbox="${esc(it.id)}"><label for="qn"><b>Quick add</b> <span class="muted small">anything, e.g. picture frames, beads, shop vac</span></label>
     <div class="qrow"><input id="qn" placeholder="What is it?" autocomplete="off" enterkeyhint="done"><input id="qq" type="number" inputmode="numeric" min="1" placeholder="How many" aria-label="How many"><button class="p" type="submit">Add</button></div><div class="qsug"></div></form>
