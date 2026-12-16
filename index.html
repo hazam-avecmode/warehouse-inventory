@@ -1337,7 +1337,9 @@ function candidates(text,n){
     return [hit/ws.length+(it.name.toLowerCase()===text.toLowerCase()?1:0),it]; }).filter(x=>x[0]>=.5).sort((a,b)=>b[0]-a[0]).slice(0,n||5).map(x=>x[1]);
 }
 /* ---------- traveling Ropaks: a Ropak packed per event from items that live elsewhere ---------- */
-let curTravel=null, trQ="";
+let curTravel=null, trQ="", trPB=false;
+const trSrc=i=>{ const b=boxOf(i); return b?{fromBox:b.tag,fromLoc:up(b.loc||"")}:{fromBox:"",fromLoc:up(i.loc||"")}; };
+const trTo=x=>x.fromBox||x.fromLoc?[x.fromBox,x.fromLoc].filter(Boolean).join(" · "):(x.from||"?");
 const travels=()=>[...items.values()].filter(i=>i.travel);
 function trOut(id){ const r=[]; for(const t of travels()) for(const x of t.pulls||[]) if(x.item===id) r.push([t,x]); return r; } // [[travel Ropak, pull]]
 const trOutN=id=>trOut(id).reduce((n,[,x])=>n+num(x.qty),0);
@@ -1354,15 +1356,18 @@ function vTravel(){
     <div class="note"><div class="grid2"><div><label for="trpk">For which packing list?</label><select id="trpk"><option value="">No list</option>${P.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div><div><label for="trnm">Name (optional)</label><input id="trnm" placeholder="e.g. ACL audio Ropak"></div></div><div class="acts"><button class="p" data-trnew="1">+ Traveling Ropak</button></div></div>
     ${L.map(x=>{ const ps=x.pulls||[], d=ps.filter(p=>p.done).length; return `<div class="row" tabindex="0" data-tropen="${esc(x.id)}"><div><div class="nm">🧳 ${esc(x.tag||"")} · ${esc(x.name)}</div><div class="sub">${x.pk&&packs.get(x.pk)?esc(packs.get(x.pk).name)+" · ":""}${ps.length?`${d} of ${ps.length} pulled`:"Empty"}</div></div></div>`; }).join("")||`<div class="empty">No traveling Ropaks yet.</div>`}`; }
   const ps=t.pulls||[], d=ps.filter(p=>p.done).length, pk=t.pk&&packs.get(t.pk);
+  if(trPB){ const B=ps.filter(x=>x.done).sort((a,b)=>(a.fromLoc||a.from||"").localeCompare(b.fromLoc||b.from||"")||(a.fromBox||"").localeCompare(b.fromBox||""));
+    return `<h2>↩ Put back</h2>${B.map(x=>{ const i=items.get(x.item); return `<div class="trr${x.back?" done":""}"><button type="button" class="trck${x.back?" on":""}" data-trbk="${esc(x.id)}" aria-label="Put back">${x.back?"✓":""}</button><div class="g1"><b>${esc(num(x.qty))} × ${esc(i?i.name:x.name||"Deleted item")}</b><span class="small muted">→ ${esc(trTo(x))}</span></div></div>`; }).join("")||`<div class="empty">Nothing was pulled, so nothing to put back.</div>`}
+    <div class="acts" style="margin-top:12px"><button class="p" data-trpbdone="1">Done</button></div>`; }
   return `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="g" data-trback="1">← All traveling Ropaks</button>${pk?`<button class="g" data-trlist="${esc(pk.id)}">📋 ${esc(pk.name)}</button>`:""}</div>
   <h2>🧳 ${esc(t.name)}</h2><p class="small muted">Tag ${esc(t.tag||"")}${pk?` · on the ${esc(pk.name)} packing list, so it shows up on its trucks`:""}${t.loc?` · now at ${esc(up(t.loc))}`:""}</p>
   <div class="note"><input type="search" id="trq" placeholder="Search items to add (mic, cords, sandbags…)" value="${esc(trQ)}" autocomplete="off" aria-label="Search items to add"><div id="trres">${trResults(t)}</div></div>
   <h3>In this Ropak <span class="small muted">${d} of ${ps.length} pulled</span></h3>
   ${ps.map(x=>{ const i=items.get(x.item); return `<div class="trr${x.done?" done":""}"><button type="button" class="trck${x.done?" on":""}" data-trdone="${esc(x.id)}" aria-label="${x.done?"Mark not pulled":"Mark pulled"}">${x.done?"✓":""}</button><div class="g1"><b>${esc(num(x.qty))} × ${esc(i?i.name:x.name||"Deleted item")}</b><span class="small muted">${x.done?`pulled from ${esc(x.from||"?")}${x.by?" by "+esc(x.by):""}`:`go get it from ${esc(i?trWhere(i):x.from||"?")}`}</span></div><button type="button" class="g small" data-trrm="${esc(x.id)}" aria-label="Take off this list">✕</button></div>`; }).join("")||`<div class="empty">Empty. Search above to add things.</div>`}
-  <div class="acts" style="margin-top:12px"><button data-tritem="${esc(t.id)}">Open item / print label</button>${ps.length?`<button data-trhome="1">↩ Event over: put everything back</button>`:""}<button class="g" data-trdel="1">Delete this traveling Ropak</button></div>`; }
-async function trSave(t,act,extra){ return saveItem(t,act||"edit",extra||{}); }
+  <div class="acts" style="margin-top:12px"><button data-tritem="${esc(t.id)}">Open item / print label</button>${ps.length?`<button data-trhome="1">↩ Event over: put back</button>`:""}<button class="g" data-trdel="1">Delete this traveling Ropak</button></div>`; }
+async function trSave(t,act,extra){ return saveItem(t,act===null?null:(act||"edit"),extra||{}); }
 document.addEventListener("input",e=>{ if(e.target.id!=="trq") return; trQ=e.target.value; const t=items.get(curTravel); if(t&&$("#trres")) $("#trres").innerHTML=trResults(t); });
-document.addEventListener("click",e=>{ const b=e.target.closest("[data-tropen2]"); if(!b) return; curTravel=b.dataset.tropen2; trQ=""; closeSheet(); setView("travel"); });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-tropen2]"); if(!b) return; curTravel=b.dataset.tropen2; trQ=""; trPB=false; closeSheet(); setView("travel"); });
 document.addEventListener("click",async e=>{ if(view!=="travel") return; const g=(a)=>e.target.closest(a);
   let b;
   if((b=g("[data-trnew]"))){ b.disabled=true; const pk=$("#trpk").value, P=packs.get(pk), nm=$("#trnm").value.trim()||`${P?P.name:"Event"} traveling Ropak`;
@@ -1370,9 +1375,9 @@ document.addEventListener("click",async e=>{ if(view!=="travel") return; const g
     if(!(await saveItem(it,"add",{to:"Traveling"}))){ b.disabled=false; return; }
     if(P){ ensureLineIds(P); await savePack({...P,lines:[...P.lines,{id:rid(),text:nm,qty:1,item:it.id,done:false}]}); }
     curTravel=it.id; trQ=""; render(); window.scrollTo(0,0); toast(P?`Made ${it.tag} and added it to ${P.name}`:`Made ${it.tag}`); return; }
-  if((b=g("[data-tropen]"))){ curTravel=b.dataset.tropen; trQ=""; render(); window.scrollTo(0,0); return; }
+  if((b=g("[data-tropen]"))){ trPB=false; curTravel=b.dataset.tropen; trQ=""; render(); window.scrollTo(0,0); return; }
   if((b=g("[data-trlist]"))){ curPack=b.dataset.trlist; setView("pack"); return; }
-  if((b=g("[data-trback]"))){ curTravel=null; render(); return; }
+  if((b=g("[data-trback]"))){ trPB=false; curTravel=null; render(); return; }
   if((b=g("[data-tritem]"))){ openItem(b.dataset.tritem); return; }
   const t=curTravel&&items.get(curTravel); if(!t) return;
   if((b=g("[data-tradd]"))){ const i=items.get(b.dataset.tradd); if(!i) return; const n=Math.max(1,Math.floor(num($(`[data-trn="${b.dataset.tradd}"]`)?.value||1)));
@@ -1380,11 +1385,13 @@ document.addEventListener("click",async e=>{ if(view!=="travel") return; const g
     const ps=[...(t.pulls||[])], ex=ps.find(x=>x.item===i.id&&!x.done);
     if(ex) ex.qty=num(ex.qty)+n; else ps.push({id:rid(),item:i.id,name:i.name,qty:n,from:trWhere(i),done:false,at:Date.now()});
     if(await trSave({...t,pulls:ps},"edit",{note:`added ${n} × ${i.name}`})){ toast(`Added ${n} × ${i.name}. Tick it when you pull it.`); const q=$("#trq"); if(q) q.focus(); } return; }
-  if((b=g("[data-trdone]"))){ const ps=(t.pulls||[]).map(x=>x.id===b.dataset.trdone?{...x,done:!x.done,by:x.done?"":me,from:x.done?x.from:(items.get(x.item)?trWhere(items.get(x.item)):x.from),pulledAt:Date.now()}:x);
+  if((b=g("[data-trdone]"))){ const ps=(t.pulls||[]).map(x=>x.id===b.dataset.trdone?{...x,done:!x.done,by:x.done?"":me,from:x.done?x.from:(items.get(x.item)?trWhere(items.get(x.item)):x.from),...(!x.done&&items.get(x.item)?trSrc(items.get(x.item)):{}),pulledAt:Date.now()}:x);
     const x=ps.find(y=>y.id===b.dataset.trdone); await trSave({...t,pulls:ps},"move",{from:x.from,to:t.tag,qty:x.qty,note:x.done?`pulled ${x.qty} × ${x.name} into ${t.tag}`:`unpulled ${x.name}`}); return; }
   if((b=g("[data-trrm]"))){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again"; return; } const x=(t.pulls||[]).find(y=>y.id===b.dataset.trrm); await trSave({...t,pulls:(t.pulls||[]).filter(y=>y.id!==b.dataset.trrm)},"edit",{note:`took ${x?x.name:"an item"} off ${t.tag}${x&&x.done?", put back in "+x.from:""}`}); return; }
-  if((b=g("[data-trhome]"))){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again: everything goes back where it came from"; return; }
-    const ps=t.pulls||[]; if(await trSave({...t,pulls:[]},"move",{note:`put back ${ps.filter(x=>x.done).map(x=>x.qty+" × "+x.name+" → "+x.from).join(", ")}`})) toast(`Done. Put ${ps.filter(x=>x.done).length} things back where they came from.`); return; }
+  if((b=g("[data-trhome]"))){ trPB=true; render(); window.scrollTo(0,0); return; }
+  if((b=g("[data-trbk]"))){ await trSave({...t,pulls:(t.pulls||[]).map(x=>x.id===b.dataset.trbk?{...x,back:!x.back}:x)},null); return; }
+  if((b=g("[data-trpbdone]"))){ const ps=t.pulls||[], back=ps.filter(x=>x.done&&x.back), left=ps.filter(x=>x.done&&!x.back);
+    if(await trSave({...t,pulls:left},back.length?"move":null,{note:`put back ${back.map(x=>x.qty+" × "+x.name+" → "+trTo(x)).join(", ")}`})){ trPB=false; render(); toast(left.length?`${back.length} put back. ${left.length} still to put back.`:`All put back.`); } return; }
   if((b=g("[data-trdel]"))){ if((t.pulls||[]).length) return toast("Put everything back first"); if(!b.dataset.sure){ b.dataset.sure=1; b.textContent="Tap again to delete"; return; } await delItem(t); curTravel=null; render(); return; }
 });
 function vPack(){
