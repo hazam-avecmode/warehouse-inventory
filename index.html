@@ -567,13 +567,13 @@ function psForm(it){ it=it||{kind:"psheet"}; const isNew=!it.id;
     const o={...it,kind:"psheet",name:v("pn2"),thick:v("pt2"),size:v("pz2"),use:v("pu2"),qty:num(v("pq2")),min:v("pm2")===""?null:num(v("pm2")),unit:"sheets",link,keywords:v("pk2"),id:it.id||rid()};
     if(await saveItem(o,isNew?"add":"edit",{to:"Print sheets"})){ toast("Saved"); closeSheet(); setView("vinyl"); } };
 }
-const VCORE=['15"','24"','30"','48"','54"','60"'], VLEN=["10 ft","25 ft","30 ft","50 ft","75 ft","100 ft","150 ft","300 ft"];
+const VCORE=['15"','24"','30"','48"','54"','60"'], VLEN=["5 yd","10 yd","15 yd","25 yd","30 yd","50 yd","100 yd"];
 function vinylForm(it){ it=it||{kind:"vinyl",rolls:[]}; const isNew=!it.id;
   openSheet(`<div class="shead"><h2>${isNew?"New vinyl material":"Edit vinyl"}</h2>${X}</div><form id="vf">
   ${fld("vn","Name as it shows on the printer",it.name,"",'placeholder="e.g. 3M IJ180Cv3 Gloss White" required')}
   <div><label for="vu">What we use it for</label><textarea id="vu" rows="2" placeholder="e.g. vehicle wraps, curved surfaces, outdoor signs, 7 years">${esc(it.use||"")}</textarea></div>
   <div class="grid2"><div>${fld("vw","Core length",it.width,"",'placeholder="54″" list="dlvw"')}<datalist id="dlvw">${VCORE.map(x=>`<option value="${esc(x)}">`).join("")}</datalist><div class="qpick">${VCORE.map(x=>`<button type="button" class="${x===it.width?"on":""}" data-qpf="vw" data-qpv="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>
-  <div>${fld("vlen","Roll length",it.rollLen,"",'placeholder="150 ft"')}<div class="qpick">${VLEN.map(x=>`<button type="button" class="${x===it.rollLen?"on":""}" data-qpf="vlen" data-qpv="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>${fld("vm","Alert me at (rolls left)",vMin(it),"number",'inputmode="decimal" step="0.25" min="0"')}</div>
+  <div>${fld("vlen","Roll length (yards)",it.rollLen,"",'placeholder="50 yd"')}<div class="qpick">${VLEN.map(x=>`<button type="button" class="${x===it.rollLen?"on":""}" data-qpf="vlen" data-qpv="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>${fld("vm","Alert me at (rolls left)",vMin(it),"number",'inputmode="decimal" step="0.25" min="0"')}</div>
   ${isNew?fld("vr","Full rolls on hand now","1","number",'inputmode="numeric" min="0"'):""}
   ${fld("vl","Link to order more",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://…"')}
   ${fld("vk","Other search words",it.keywords,"",'placeholder="e.g. matte, clear, printable, laminate"')}
