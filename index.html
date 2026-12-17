@@ -489,7 +489,7 @@ function vinylCard(it){ const st=vStock(it), low=vLow(it), R=vRolls(it);
 function vVinyl(){
   const all=[...items.values()].filter(i=>i.kind==="vinyl"), q=vinylQ.trim().toLowerCase();
   const words=q.split(/\s+/).filter(w=>w&&!STOP.has(w)).map(stem);
-  const scored=all.map(i=>{ const h=[i.name,i.use,i.keywords,i.width,i.notes].join(" ").toLowerCase(); return [words.reduce((a,w)=>a+(h.includes(w)?1:0),0),i]; });
+  const scored=all.map(i=>{ const h=[i.name,i.use,i.keywords,i.width,i.rollLen,i.notes].join(" ").toLowerCase(); return [words.reduce((a,w)=>a+(h.includes(w)?1:0),0),i]; });
   const ps=[...items.values()].filter(i=>i.kind==="psheet"), psL=(q?ps.map(i=>[words.reduce((a,w)=>a+([i.name,i.use,i.keywords,i.size,i.thick].join(" ").toLowerCase().includes(w)?1:0),0),i]).filter(([s])=>s>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]):ps.sort((a,b)=>(isLow(b)-isLow(a))||a.name.localeCompare(b.name)));
   const list=(q?scored.filter(([s])=>s>0).sort((a,b)=>b[0]-a[0]).map(x=>x[1]):all.sort((a,b)=>(vLow(b)-vLow(a))||a.name.localeCompare(b.name)));
   const inks=[...items.values()].filter(i=>i.kind==="ink").sort((a,b)=>num(a.order??99)-num(b.order??99)||a.name.localeCompare(b.name));
@@ -567,19 +567,20 @@ function psForm(it){ it=it||{kind:"psheet"}; const isNew=!it.id;
     const o={...it,kind:"psheet",name:v("pn2"),thick:v("pt2"),size:v("pz2"),use:v("pu2"),qty:num(v("pq2")),min:v("pm2")===""?null:num(v("pm2")),unit:"sheets",link,keywords:v("pk2"),id:it.id||rid()};
     if(await saveItem(o,isNew?"add":"edit",{to:"Print sheets"})){ toast("Saved"); closeSheet(); setView("vinyl"); } };
 }
-const VCORE=['15"','24"','30"','48"','54"','60"'];
+const VCORE=['15"','24"','30"','48"','54"','60"'], VLEN=["10 ft","25 ft","30 ft","50 ft","75 ft","100 ft","150 ft","300 ft"];
 function vinylForm(it){ it=it||{kind:"vinyl",rolls:[]}; const isNew=!it.id;
   openSheet(`<div class="shead"><h2>${isNew?"New vinyl material":"Edit vinyl"}</h2>${X}</div><form id="vf">
   ${fld("vn","Name as it shows on the printer",it.name,"",'placeholder="e.g. 3M IJ180Cv3 Gloss White" required')}
   <div><label for="vu">What we use it for</label><textarea id="vu" rows="2" placeholder="e.g. vehicle wraps, curved surfaces, outdoor signs, 7 years">${esc(it.use||"")}</textarea></div>
-  <div class="grid2"><div>${fld("vw","Core length",it.width,"",'placeholder="54″" list="dlvw"')}<datalist id="dlvw">${VCORE.map(x=>`<option value="${esc(x)}">`).join("")}</datalist><div class="qpick">${VCORE.map(x=>`<button type="button" class="${x===it.width?"on":""}" data-qpf="vw" data-qpv="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>${fld("vm","Alert me at (rolls left)",vMin(it),"number",'inputmode="decimal" step="0.25" min="0"')}</div>
+  <div class="grid2"><div>${fld("vw","Core length",it.width,"",'placeholder="54″" list="dlvw"')}<datalist id="dlvw">${VCORE.map(x=>`<option value="${esc(x)}">`).join("")}</datalist><div class="qpick">${VCORE.map(x=>`<button type="button" class="${x===it.width?"on":""}" data-qpf="vw" data-qpv="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>
+  <div>${fld("vlen","Roll length",it.rollLen,"",'placeholder="150 ft"')}<div class="qpick">${VLEN.map(x=>`<button type="button" class="${x===it.rollLen?"on":""}" data-qpf="vlen" data-qpv="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>${fld("vm","Alert me at (rolls left)",vMin(it),"number",'inputmode="decimal" step="0.25" min="0"')}</div>
   ${isNew?fld("vr","Full rolls on hand now","1","number",'inputmode="numeric" min="0"'):""}
   ${fld("vl","Link to order more",it.link,"",'inputmode="url" autocapitalize="off" '+'placeholder="https://…"')}
   ${fld("vk","Other search words",it.keywords,"",'placeholder="e.g. matte, clear, printable, laminate"')}
   <div class="acts"><button class="p" type="submit">Save</button>${isNew?"":`<button type="button" class="g" data-vdel="${esc(it.id)}">Delete</button>`}</div></form>`);
   $("#vf").onsubmit=async e=>{ e.preventDefault(); const v=id=>$("#"+id)?.value.trim()??""; if(!v("vn")) return toast("Enter the name");
     let link=v("vl"); if(link&&!/^https?:\/\//i.test(link)) link="https://"+link;
-    const o={...it,kind:"vinyl",name:v("vn"),use:v("vu"),width:v("vw"),min:v("vm")===""?1:num(v("vm")),link,keywords:v("vk"),id:it.id||rid()};
+    const o={...it,kind:"vinyl",name:v("vn"),use:v("vu"),width:v("vw"),rollLen:v("vlen"),min:v("vm")===""?1:num(v("vm")),link,keywords:v("vk"),id:it.id||rid()};
     if(isNew) o.rolls=Array.from({length:Math.max(0,Math.floor(num(v("vr"))))},()=>({level:1,t:Date.now()}));
     if(await saveItem(o,isNew?"add":"edit",{to:"Vinyl"})){ toast("Saved"); closeSheet(); setView("vinyl"); } };
 }
@@ -1311,7 +1312,7 @@ document.addEventListener("pointermove",e=>{ if(!tkDrag) return; const dx=e.clie
   if(tkDrag.kind==="pc"){ const tr=$(".tktray.fixed"), bot=tr?tr.getBoundingClientRect().top:innerHeight; if(e.clientY>bot-50) window.scrollBy(0,14); else if(e.clientY<60) window.scrollBy(0,-14); const sdy=dy+window.scrollY-tkDrag.sy0; tkDrag.g.setAttribute("transform",`translate(${dx} ${sdy})`); tkDrag.g.style.opacity=.8; }
   else{ const tr=$(".tktray.fixed"), top=tr?tr.getBoundingClientRect().top:innerHeight; if(e.clientY<top-10&&e.clientY>top-60) window.scrollBy(0,14); else if(e.clientY<60) window.scrollBy(0,-14); let gh=$("#tkghost"); if(!gh){ gh=document.createElement("div"); gh.id="tkghost"; gh.className="tkghost"; const pc=trucks.get(curTruck).pieces.find(x=>x.id===tkDrag.id); gh.textContent=pc?pc.name:""; document.body.append(gh); } gh.style.left=e.clientX+8+"px"; gh.style.top=e.clientY+8+"px"; } },{passive:false});
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-qpf]"); if(!b) return; e.preventDefault(); const el=document.getElementById(b.dataset.qpf); if(!el) return; el.value=b.dataset.qpv; el.dispatchEvent(new Event("input",{bubbles:true})); b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); },true);
-document.addEventListener("input",e=>{ const id=e.target?.id; if(!["fth","fsz","flen","vw"].includes(id)) return; const v=e.target.value; document.querySelectorAll(`[data-qpf="${id}"]`).forEach(x=>x.classList.toggle("on",x.dataset.qpv===v)); });
+document.addEventListener("input",e=>{ const id=e.target?.id; if(!["fth","fsz","flen","vw","vlen"].includes(id)) return; const v=e.target.value; document.querySelectorAll(`[data-qpf="${id}"]`).forEach(x=>x.classList.toggle("on",x.dataset.qpv===v)); });
 document.addEventListener("pointerup",e=>{ const d=tkDrag; if(!d) return; $("#tkghost")?.remove(); const p=trucks.get(curTruck); if(!p){ tkDrag=null; tkFlush(); return; } const pc=p.pieces.find(x=>x.id===d.id);
   if(d.kind==="pc"){ tkDrag=null; setTimeout(tkFlush,0); if(!d.moved){ if(tkPick){ const pt=tkPt(e), np=p.pieces.find(x=>x.id===tkPick); if(pt&&np&&tkPlace(p,np,pt)){ tkPick=null; tkSel=null; tkSave(p); } return; } tkSel=tkSel===d.id?null:d.id; render(); return; }
     if(!pc){ render(); return; } const s=$("#tksvg"), F=+s.dataset.f, vert=!!s.dataset.vert, sy=window.scrollY-(d.sy0||0), du=(vert?e.clientY-d.y0+sy:e.clientX-d.x0)/F, dv=(vert?e.clientX-d.x0:e.clientY-d.y0+sy)/F;
